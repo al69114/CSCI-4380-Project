@@ -99,7 +99,7 @@ Square-root OLS tests the proposal's transformed-response approach. We fit the s
 
 \textbf{ARIMA and seasonal ARIMA.} Each time-series model uses hourly \PM\ history from one location. ARIMA$(1,1,1)$ models hour-to-hour changes using one autoregressive term and one moving-average error term. SARIMA$(1,0,1)(0,1,0)_{24}$ instead models the difference from the same hour on the previous day. Both specifications omit drift. These fixed orders contrast hourly and daily differencing; the study did not search for optimal orders. Parameters are estimated through the last training origin. At test time, parameters stay fixed and the state updates as readings arrive. Missing hours remain on the hourly grid. Valid \PM\ readings can update the state even when other pollutants or weather are missing.
 
-\textbf{Random forest and multilayer perceptron.} The forest averages 100 regression trees to capture nonlinear interactions. Each split considers half of the predictors, and each leaf requires at least five samples. The three-layer MLP has an input layer, one ReLU hidden layer and one output. We standardized its predictors and target using fitting data, trained with Adam at 0.001, used batches of 256 and stopped after 15 epochs without validation improvement (maximum 150). Validation on London and Cairo or Dongsi and Huairou selected 128 hidden units for Global and 16 for Beijing, with weight decay 0.001 for both. The MLP reserves its validation period for early stopping. Forest and MLP scores average five seeds.
+\textbf{Random forest and multilayer perceptron.} The forest averages 100 regression trees to capture nonlinear interactions. Each split considers half of the predictors, and each leaf requires at least five samples. The three-layer MLP learns nonlinear relationships between the predictors and future \PM. Section~\ref{sec:mlp} gives its architecture, validation procedure and results. Forest and MLP scores average five seeds.
 
 \subsection{Scoring}
 All models forecast the same held-out targets. For errors $e_i=y_i-\hat y_i$, we compute $\mathrm{MAE}=\sum|e_i|/n$, $\mathrm{MSE}=\sum e_i^2/n$, $\mathrm{RMSE}=\sqrt{\mathrm{MSE}}$, and $R^2=1-\sum e_i^2/\sum(y_i-\bar y_{\rm test})^2$. We compute metrics within each location and horizon, average seeds where applicable, then weight locations equally. RMSE and MAE are in \unit. The test-period mean defines zero on the $R^2$ scale. A negative score indicates larger squared error than that reference.
@@ -208,6 +208,32 @@ Beijing & 24 & 71.020 & 0.234 & 50.429 & 72.001 & 0.213 & 51.414 \\
 \textbf{Summary and interpretation.} The transformation slightly reduced Global RMSE at 6 hours (6.213 to 6.193) and 24 hours (7.476 to 7.425). It increased one-hour error in Global (2.189 to 2.567) and especially in Beijing (17.799 to 29.233). Plain multiple OLS had lower RMSE at all three Beijing horizons. This matched comparison holds the locations and predictors fixed. The observed advantage of the transformation is confined to two Global horizons.
 
 \clearpage
+\subsection{Random forest regression}\label{sec:forest}
+\textbf{Model and predictors.} A regression tree splits observations into groups with similar future \PM\ concentrations. For example, a split on recent pollution can allow a weather measurement to have a different effect during a high-pollution episode. The forest averages the predictions of 100 trees, each fitted to a bootstrap sample of training observations. At each split it considers a random half of the available predictors (rounded down), and each leaf contains at least five training observations.
+
+\textbf{Evaluation.} We fitted a separate forest for each location and forecast horizon using all 14 Global or 35 Beijing predictors. Five random seeds per fit gave 270 runs across 18 locations and three horizons. Table~\ref{tab:forest} averages the five test scores within each location and then weights locations equally. Persistence predicts that the latest \PM\ reading will still hold at the forecast horizon.
+
+\begin{table}[ht!]\centering\small
+\caption{Random forest performance on held-out hours. RMSE and MAE are in \unit. A lower RMSE than persistence indicates that the forest improved on the latest reading.}\label{tab:forest}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Dataset & Hours ahead & Persistence RMSE & Forest RMSE & Forest MAE & Forest $R^2$\\\midrule
+Global & 1 & 2.402 & 2.247 & 1.406 & 0.912 \\
+Global & 6 & 7.341 & 6.161 & 4.586 & 0.335 \\
+Global & 24 & 8.215 & 7.782 & 6.036 & -0.053 \\
+Beijing & 1 & 18.874 & 17.833 & 9.562 & 0.952 \\
+Beijing & 6 & 54.154 & 48.970 & 29.368 & 0.643 \\
+Beijing & 24 & 86.476 & 71.705 & 49.560 & 0.219 \\
+\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[ht!]\centering
+\includegraphics[width=.93\linewidth]{images/forest_six_hour.pdf}
+\caption{Six-hour improvement at each location. Each bar shows the percentage reduction from that location's persistence RMSE to its five-seed average forest RMSE.}\label{fig:forest-sites}
+\end{figure}
+
+\textbf{Results.} At six hours, the forest had the lowest Global RMSE of all twelve methods (6.161 \unit), a 16.1\% reduction from persistence. Figure~\ref{fig:forest-sites} shows that the improvement extended to all six cities and all twelve Beijing stations. In Beijing, the forest and MLP were nearly tied on six-hour RMSE (48.970 and 48.966), while the forest had lower MAE (29.368 and 30.069). By 24 hours the Global forest still beat persistence on average RMSE, but its average within-city $R^2$ had fallen to $-0.053$.
+
+\clearpage
 \subsection{ARIMA and seasonal ARIMA}\label{sec:time-series}
 \textbf{Forecasting question.} Can a location's hourly \PM\ history beat persistence, which repeats the latest reading? We fitted each model at each of the 18 locations and evaluated its 1-, 6-, and 24-hour forecasts on the same test observations as the regressions.
 
@@ -239,6 +265,34 @@ Beijing & 24 & 86.476 & 86.665 & -0.141 & 57.391 & 91.811 & -0.281 & 61.298 \\
 \textbf{Beijing stations.} At one hour, ARIMA beat persistence at all twelve stations, reducing average RMSE from 18.874 to 18.297. By six hours the advantage was small (54.086 versus 54.154). Daily SARIMA had higher RMSE than persistence at every station and horizon. Its 24-hour RMSE reached 91.811, compared with 86.476 for persistence and 70.952 for ridge regression.
 
 \textbf{Interpretation.} Figure~\ref{fig:time-series-rmse} shows that hourly differencing helped most at one hour. Daily differencing beat persistence on average only for the six-hour Global forecast. At 24 hours, both models had negative average location-level $R^2$ in both datasets. These findings apply to the two fixed model orders tested.
+
+\clearpage
+\subsection{Three-layer multilayer perceptron (MLP)}\label{sec:mlp}
+\textbf{Architecture.} The PyTorch model has an input layer, one fully connected hidden layer with a ReLU activation, and one linear output. Global uses 14 inputs and 128 hidden units. Beijing uses 35 inputs and 16 hidden units. Each network forecasts one location at one horizon. We convert its scalar output back to \unit\ and clip negative concentrations to zero.
+
+\textbf{Training and validation.} We standardized inputs and targets using the fitting rows at each location. The final 15\% of its training observations formed the validation set, with a 24-hour gap so fitting targets preceded validation. Adam minimized squared error in batches of 256 at a learning rate of 0.001. We restored the best validation checkpoint after 15 epochs without improvement or a maximum of 150 epochs. Within each dataset, we selected hidden width and weight decay by mean validation $R^2$ across three horizons in London and Cairo for Global, and Dongsi and Huairou for Beijing. Both datasets selected weight decay 0.001.
+
+\begin{figure}[ht!]\centering
+\includegraphics[width=.49\linewidth]{images/fig_training_curve_example.png}
+\caption{One-hour MLP in Bras\'ilia, seed zero. Training loss continued to fall after validation loss leveled off. Early stopping retained the weights with the lowest validation loss.}
+\end{figure}
+
+\begin{table}[ht!]\centering\small
+\caption{Held-out MLP performance. Persistence repeats the latest reading. RMSE and MAE are in \unit. We averaged scores over five seeds per location, then weighted locations equally.}\label{tab:mlp-results}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Dataset & Hours ahead & Persistence RMSE & MLP RMSE & MLP MAE & MLP $R^2$\\\midrule
+Global & 1 & 2.402 & 2.357 & 1.580 & 0.898 \\
+Global & 6 & 7.341 & 6.367 & 4.744 & 0.316 \\
+Global & 24 & 8.215 & 7.491 & 5.686 & 0.032 \\
+Beijing & 1 & 18.874 & 17.500 & 9.923 & 0.954 \\
+Beijing & 6 & 54.154 & 48.966 & 30.069 & 0.642 \\
+Beijing & 24 & 86.476 & 71.461 & 50.076 & 0.225 \\
+\bottomrule
+\end{tabular}\end{table}
+
+\textbf{Results.} The MLP beat persistence on average in all six comparisons. In Beijing, it achieved the lowest RMSE of all twelve methods at 1 and 6 hours. At 6 hours, its advantage over random forest was only 0.004 \unit. Global day-ahead forecasts improved on persistence but explained little within-city variation (average $R^2=0.032$).
+
+\textbf{Verification.} We checked the held-out targets, baseline predictions and score aggregation for all 270 MLP fits (18 locations, three horizons, five seeds). Two independent seed-zero refits checked the training code. Dongsi's 24-hour RMSE matched the saved run to six decimals. London's six-hour RMSE was 3.411 in the refit and 3.415 in the saved run. Table~\ref{tab:mlp-results} uses the original individual-run scores. The diagnostic plots use predictions averaged across seeds.
 
 \clearpage
 \section{Geographic consistency}

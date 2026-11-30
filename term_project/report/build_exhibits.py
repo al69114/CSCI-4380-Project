@@ -109,6 +109,15 @@ def make_tables(summary, by_site):
                 row.extend(f"{values[metric]:.3f}" for metric in ("rmse", "r2", "mae"))
             rows.append(row)
     write_rows("time_series_comparison.tex", rows)
+    for model, filename in [("Random Forest", "forest_comparison.tex"), ("Neural Network", "mlp_comparison.tex")]:
+        rows = []
+        for dataset in ("global", "beijing"):
+            for h in HOURS:
+                persistence = fits.loc[(dataset, h, "Persistence"), "rmse"]
+                fit = fits.loc[(dataset, h, model)]
+                rows.append([dataset.title(), str(h), f"{persistence:.3f}", f"{fit.rmse:.3f}",
+                             f"{fit.mae:.3f}", f"{fit.r2:.3f}"])
+        write_rows(filename, rows)
     geo = []
     label = dict(zip(MODELS, LABELS))
     for (ds, name), group in by_site[by_site.horizon == 24].groupby(["dataset","location"],sort=True):
@@ -117,6 +126,23 @@ def make_tables(summary, by_site):
         geo.append([ds.title(), name, f"{q.at['Persistence','rmse']:.2f}", f"{q.at['Linear Regression','rmse']:.2f}",
                     f"{q.at['Linear Regression','r2']:.3f}",label[best], f"{q.at[best,'rmse']:.2f}"])
     write_rows("locations.tex",geo)
+
+
+def make_forest_figure(by_site):
+    six_hour = by_site[by_site.horizon == 6]
+    fig, axes = plt.subplots(1, 2, figsize=(7.3, 3.05), sharex=True, layout="constrained")
+    for ax, dataset, title in zip(axes, ("global", "beijing"), ("Global cities", "Beijing stations")):
+        rmse = six_hour[six_hour.dataset == dataset].pivot(index="location", columns="model", values="rmse")
+        gain = (100 * (1 - rmse["Random Forest"] / rmse["Persistence"])).sort_values()
+        ax.barh(gain.index, gain, height=.55, color="#377187")
+        ax.set(title=title, xticks=[0, 5, 10, 15, 20])
+        ax.tick_params(axis="both", labelsize=8, length=0)
+        ax.spines[["left", "top", "right"]].set_visible(False)
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", alpha=.2)
+    fig.supxlabel("Reduction in six-hour test RMSE relative to persistence (%)", fontsize=10)
+    fig.savefig(OUT / "forest_six_hour.pdf")
+    plt.close(fig)
 
 
 def make_time_series_figure(summary):
@@ -198,5 +224,6 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     summary, by_site = scores()
     make_tables(summary, by_site)
+    make_forest_figure(by_site)
     make_time_series_figure(summary)
     make_figures()
