@@ -89,6 +89,26 @@ def make_tables(summary, by_site):
                 row.extend(f"{values[metric]:.3f}" for metric in ("RMSE", "R2", "MAE"))
             rows.append(row)
     write_rows("mlr_pooled.tex", rows)
+    rows = []
+    fits = summary.set_index(["dataset", "horizon", "model"])
+    for dataset in ("global", "beijing"):
+        for h in HOURS:
+            row = [dataset.title(), str(h)]
+            for model in ("Linear Regression", "Square-root regression"):
+                values = fits.loc[(dataset, h, model)]
+                row.extend(f"{values[metric]:.3f}" for metric in ("rmse", "r2", "mae"))
+            rows.append(row)
+    write_rows("transformed_comparison.tex", rows)
+    rows = []
+    for dataset in ("global", "beijing"):
+        for h in HOURS:
+            persistence = fits.loc[(dataset, h, "Persistence"), "rmse"]
+            row = [dataset.title(), str(h), f"{persistence:.3f}"]
+            for model in ("ARIMA", "SARIMA"):
+                values = fits.loc[(dataset, h, model)]
+                row.extend(f"{values[metric]:.3f}" for metric in ("rmse", "r2", "mae"))
+            rows.append(row)
+    write_rows("time_series_comparison.tex", rows)
     geo = []
     label = dict(zip(MODELS, LABELS))
     for (ds, name), group in by_site[by_site.horizon == 24].groupby(["dataset","location"],sort=True):
@@ -97,6 +117,32 @@ def make_tables(summary, by_site):
         geo.append([ds.title(), name, f"{q.at['Persistence','rmse']:.2f}", f"{q.at['Linear Regression','rmse']:.2f}",
                     f"{q.at['Linear Regression','r2']:.3f}",label[best], f"{q.at[best,'rmse']:.2f}"])
     write_rows("locations.tex",geo)
+
+
+def make_time_series_figure(summary):
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.25), sharex=True)
+    styles = [("ARIMA", "o", "#235d78", 0.14), ("SARIMA", "D", "#a1461e", -0.14)]
+    for ax, dataset, title in zip(axes, ("global", "beijing"), ("Global cities", "Beijing stations")):
+        rmse = summary[summary.dataset == dataset].pivot(index="horizon", columns="model", values="rmse").loc[HOURS]
+        ax.axvline(0, color="#555555", lw=1)
+        for model, marker, color, offset in styles:
+            gain = 100 * (1 - rmse[model] / rmse["Persistence"])
+            for row, value in enumerate(gain):
+                y = 2 - row + offset
+                ax.plot(value, y, marker=marker, ms=5, color=color, label=model if row == 0 else None)
+                ax.annotate(f"{value:+.1f}%", (value, y), xytext=(6, 0),
+                            textcoords="offset points", va="center", color=color, fontsize=8)
+        ax.set(title=title, yticks=[2, 1, 0], yticklabels=["1 h", "6 h", "24 h"],
+               ylim=(-0.38, 2.38), xlim=(-40, 17), xticks=[-40, -30, -20, -10, 0, 10])
+        ax.spines[["left", "right", "top"]].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+        ax.grid(axis="x", alpha=.15)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False, fontsize=9)
+    fig.supxlabel("Reduction in test RMSE relative to persistence (%)", fontsize=10, y=.03)
+    fig.subplots_adjust(left=.07, right=.99, top=.72, bottom=.24, wspace=.23)
+    fig.savefig(OUT / "time_series_rmse.pdf")
+    plt.close(fig)
 
 
 def make_figures():
@@ -150,5 +196,7 @@ def make_figures():
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    make_tables(*scores())
+    summary, by_site = scores()
+    make_tables(summary, by_site)
+    make_time_series_figure(summary)
     make_figures()

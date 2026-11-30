@@ -1,6 +1,12 @@
 # Data Science Projects: ScalaTion, statsmodels, PySR and PyTorch
 
-This repository contains Project 1 (EDA and simple regression), Project 2 (regression and symbolic regression) and Project 3 (neural networks). The Project 3 documentation comes first, followed by Project 2 and Project 1.
+This repository contains a term project on air-quality forecasting and three earlier projects on exploratory data analysis, regression and neural networks.
+
+## Term project — forecasting hourly PM2.5
+
+Given the latest air-quality readings at a location, how accurately can we predict its fine-particle concentration (PM2.5, in µg/m³) **1, 6 and 24 hours ahead**? We study six cities worldwide in 2023 and twelve monitoring stations in Beijing from 2013 to 2017. Both datasets provide hourly pollutant readings. Beijing also provides weather measurements.
+
+We test whether regression, ARIMA, SARIMA, random forest and a neural network can improve on repeating the latest reading, and how that advantage changes by location and forecast horizon. [Project overview and datasets](term_project/README.md) · [Final report](term_project/report/term_project_report.pdf) · [Test results by model and horizon](term_project/report/model_comparison.csv)
 
 ## Project 3: Neural Networks
 

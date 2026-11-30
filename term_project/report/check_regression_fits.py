@@ -1,0 +1,88 @@
+"""Independently reproduce regression scores and plot observed and predicted concentrations."""
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+HORIZONS = (1, 6, 24)
+METRICS = ["r2", "rmse", "mae"]
+
+
+def design(frame):
+    return np.column_stack((np.ones(len(frame)), frame.to_numpy(dtype=float)))
+
+
+def check_scores(actual, predicted, expected):
+    errors = actual - predicted
+    mse = np.mean(errors ** 2, axis=0)
+    metrics = np.column_stack((1 - mse / np.var(actual, axis=0), np.sqrt(mse),
+                               np.mean(np.abs(errors), axis=0)))
+    np.testing.assert_allclose(metrics, expected.loc[list(HORIZONS), METRICS], rtol=1e-8, atol=1e-8)
+
+
+def main():
+    results = ROOT / "results"
+    pooled = pd.read_csv(results / "mlr/pooled_scores.csv")
+    pooled["horizon"] = pooled.Horizon.str.removesuffix("hr").astype(int)
+    pooled = pooled.rename(columns={"R2":"r2", "RMSE":"rmse", "MAE":"mae"}).set_index(["Dataset","Features","horizon"]).sort_index()
+    per_site = pd.read_csv(results / "mlr/by_location.csv").set_index(["dataset","model","location","horizon"]).sort_index()
+    root_scores = pd.read_csv(results / "regressions/by_location.csv").query(
+        'model == "Square-root regression"').set_index(["dataset","location","horizon"]).sort_index()
+    fig, axes = plt.subplots(2, 1, figsize=(7.1, 3.4), layout="constrained")
+    for ax, (ds, location, example) in zip(axes, [("global","City","London"),("beijing","station","Dongsi")]):
+        folder = ROOT / "processed"
+        x, y, xt, yt = [pd.read_csv(folder / f"{var}_{ds}_{split}.csv")
+                        for split in ("train","test") for var in ("X","Y")]
+        targets = [f"PM25_{h}hr_ahead" for h in HORIZONS]
+        y, yt = y[targets].to_numpy(), yt[targets].to_numpy()
+        train, test = [pd.read_csv(folder / f"{ds}_{split}_info.csv", parse_dates=["Date"]) for split in ("train","test")]
+        # For a single predictor, the regression F score orders variables by squared Pearson r.
+        chosen = set()
+        for j in (0,1):
+            chosen.update(x.corrwith(pd.Series(y[:,j])).abs().nlargest(6).index)
+        selected = [col for col in x if col in chosen]
+        full = x.columns.drop("wd_E", errors="ignore")  # full-rank reference coding, same fitted model
+        for label, cols in [("All", full), ("Selected", selected)]:
+            coeff = np.linalg.lstsq(design(x[cols]), y, rcond=None)[0]
+            predictions = design(xt[cols]) @ coeff
+            check_scores(yt, predictions, pooled.loc[(ds.title(),label)])
+            model = f"Pooled MLR ({label.lower()})"
+            for site, group in test.groupby(location):
+                ix = group.index
+                check_scores(yt[ix], predictions[ix], per_site.loc[(ds,model,site)])
+            if label == "All":
+                shared_predictions = predictions[:,0]
+            else:
+                print(ds, "one-hour coefficients",dict(zip(["intercept",*cols],[f"{v:.4f}" for v in coeff[:,0]])))
+        for site, group in test.groupby(location):
+            tr, te = train[location] == site, group.index
+            X = design(x.loc[tr,full])
+            root_y = np.sqrt(y[tr])
+            coeff = np.linalg.lstsq(X, root_y, rcond=None)[0]
+            correction = np.mean((root_y - X @ coeff) ** 2, axis=0)
+            pred = np.maximum(design(xt.loc[te,full]) @ coeff, 0) ** 2 + correction
+            check_scores(yt[te], pred, root_scores.loc[(ds,site)])
+            if site == example:
+                print(site, "1 h square-root correction",correction[0])
+                target_time = group.Date + pd.Timedelta(hours=1)
+                history = pd.DataFrame({"Observed":yt[te,0], "Full MLR":shared_predictions[te],
+                                        "Square-root OLS":pred[:,0]},index=target_time)
+                history = history.sort_index().asfreq("h")
+                history = history.loc[history.index < history.index.min() + pd.Timedelta(days=7)]
+                hours = (history.index-history.index[0]).total_seconds()/3600
+                for col, color, style in [("Observed","#272727","-"),("Full MLR","#267e93","--"),
+                                          ("Square-root OLS","#ad522e",":")]:
+                    ax.plot(hours,history[col],label=col,color=color,ls=style,lw=1.35)
+                ax.set(title=f"{site} · first test week ({history.index[0]:%b %Y})",ylabel="PM2.5 (µg/m³)",xlim=(0,167))
+    axes[0].legend(ncol=3,loc="upper right",fontsize=8)
+    axes[1].set_xlabel("Hours since the first forecast target")
+    fig.savefig(ROOT / "report/exhibits/regression_forecasts.pdf")
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()

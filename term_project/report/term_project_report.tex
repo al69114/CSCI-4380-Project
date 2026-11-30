@@ -111,25 +111,86 @@ Full-feature pooled MLR had the smallest Global one-hour RMSE (2.169), about 10\
 \scoretable{Beijing test results averaged over twelve stations.}{RMSE (\unit)}{$R^2$}{beijing_rmse}{tab:beijing}
 The MLP led Beijing at 1 and 6 hours. At 6 hours, its RMSE of 48.966 was only 0.004 below the forest's 48.970. At 24 hours, ridge averaged 70.952 and multiple OLS 71.020, both about 18\% below persistence. Bold entries indicate the best unrounded score in each column. Small differences establish the ordering on this test period; uncertainty in that ordering remains.
 
-ARIMA improved on one-hour persistence in both datasets. The daily SARIMA beat persistence only in the Global six-hour comparison (7.078 versus 7.341). At 24 hours both time-series specifications had negative average $R^2$ in both datasets. These results speak to the fitted orders and available histories. Other choices of differencing and lag orders would require their own validation.
+Section~\ref{sec:time-series} compares the two time-series fits against persistence on the same six dataset--horizon combinations.
 
 \clearpage
-\subsection{Disha Dhangar's pooled multiple linear regression}
-Dhangar's MLR notebook asks whether the same regression coefficients can serve all six cities or all twelve Beijing stations. Within each dataset, a multi-output fit learns a separate intercept and slope vector for each forecast horizon from all training locations together. Location-specific multiple OLS in the main tables instead learns its own coefficients at each location. Both approaches use identical supervised test rows.
+\subsection{Multiple linear regression}
+\textbf{Model and predictors.} For each forecast horizon $h$, we fitted
+$\hat y_{t+h}=\beta_{0h}+\sum_j\beta_{jh}x_{jt}$ by ordinary least squares.
+The pooled fit uses one set of coefficients across the six Global cities and a separate set across the twelve Beijing stations. The location-specific multiple OLS fit in Tables~\ref{tab:global} and~\ref{tab:beijing} estimates its own coefficients at each site.
 
-The full-feature specification uses 14 Global inputs or 35 Beijing inputs. The second specification screens predictors on training data by their univariate F-statistics for the 1-hour and 6-hour targets and retains the union of the top six from each ranking. That same subset is used at 24 hours. Global retained current \PM, PM$_{10}$, the three hourly \PM\ lags, and the trailing 24-hour mean. Beijing also retained CO. The full-feature fit had lower average location RMSE than the selected fit at every horizon in both datasets.
+The full fits use 14 Global predictors and 35 Beijing predictors. For a smaller model, we ranked the training predictors by their individual regression F-statistics for the 1-hour and 6-hour targets. The union of the top six from each ranking supplied the same inputs at all three horizons. Table~\ref{tab:slopes} gives the resulting one-hour equations in coefficient form. Each forecast is the intercept plus the sum of the listed coefficients times the corresponding readings.
+
+\begin{table}[ht!]\centering\small\caption{One-hour MLR coefficients for the selected inputs, in original input units.}\label{tab:slopes}\vspace{3pt}
+\begin{tabular}{@{}lrr@{}}\toprule
+Term & Global & Beijing\\\midrule
+Intercept & 0.3525 & 1.3107\\
+Current \PM & 1.3063 & 1.1495\\
+Current PM$_{10}$ & 0.0120 & 0.0299\\
+Current CO & --- & 0.0011\\
+\PM\ one hour earlier & $-0.4024$ & $-0.2479$\\
+\PM\ two hours earlier & $-0.0116$ & 0.0216\\
+\PM\ three hours earlier & $-0.0136$ & $-0.0147$\\
+Trailing 24-hour \PM\ mean & 0.0800 & 0.0194\\\bottomrule
+\end{tabular}\end{table}
 
 \begin{table}[ht!]\centering\small
-\caption{Dhangar's notebook scores computed over all test rows in each dataset. Tables~\ref{tab:global} and~\ref{tab:beijing} score the same predictions separately within each location before averaging.}\vspace{4pt}
+\caption{MLR fit results on all held-out rows together: 13,104 Global and 79,830 Beijing observations per horizon. RMSE and MAE are in \unit.}\label{tab:mlrfit}\vspace{3pt}
 \begin{tabular}{@{}llrrrrrr@{}}\toprule
 & &\multicolumn{3}{c}{All predictors}&\multicolumn{3}{c}{Selected predictors}\\
 Dataset & Hours ahead & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE\\\midrule
 \csname @@input\endcsname exhibits/mlr_pooled.tex \bottomrule
 \end{tabular}\end{table}
 
-\textbf{Why scoring by location matters.} At 24 hours, full-feature pooled MLR scored $R^2=0.677$ when all Global test rows were evaluated together, but its average city-level $R^2$ was $-0.080$. The pooled statistic uses one overall test mean, so it also rewards predicting differences in average concentrations between cities. The city-level statistic uses each city's own test mean, which makes it more informative about local changes. The same model and predictions underlie both numbers.
+\textbf{Summary and interpretation.} Holding the other selected predictors fixed, a one-unit increase in current \PM\ raises the one-hour forecast by 1.306 units in Global and 1.150 in Beijing. The negative one-hour lag coefficient is consistent with the fitted model predicting a higher next reading when pollution has recently risen to its current level. These conditional associations concern closely related measurements.
 
-\textbf{Comparison with the other forecasts.} At one hour, pooled MLR improved on site-specific multiple OLS in Global (2.169 versus 2.189 \unit). At 24 hours in Beijing, it finished just behind ridge (70.975 versus 70.952) and ahead of site-specific multiple OLS (71.020). Global's best day-ahead result still came from simple OLS using the current reading alone. These comparisons use the equal-location scoring rule throughout.
+Using all predictors reduced RMSE at every horizon in both datasets. At 24 hours, Global's full MLR had $R^2=0.677$ across all test rows but an average city-level $R^2=-0.080$. The former uses one overall test mean and rewards predicting differences between cities. The latter uses each city's own test mean and measures how well the forecast tracks changes within a city. Tables~\ref{tab:global} and~\ref{tab:beijing} use the city- or station-level averages for every method.
+
+\clearpage
+\subsection{Transformed regression}
+\textbf{Model and predictors.} High concentrations produced long right tails in both training samples. To test whether reducing the influence of peaks during fitting improved forecasts, we fitted the square root of future \PM\ to the full predictor set at each location and horizon. Writing $z=\sqrt{y}$ and $\hat z=\beta_0+\sum_j\beta_j x_j$, the forecast on the original concentration scale was
+\[
+  \hat y=\max(0,\hat z)^2+\frac{1}{n_{\rm train}}\sum_{i\in{\rm train}}(z_i-\hat z_i)^2.
+\]
+The last term estimates residual variance on the root scale. For the one-hour fits, it added 0.042 \unit\ in London and 1.433 \unit\ in Dongsi after squaring the predicted root. A predictor's effect on the final concentration therefore depends on the fitted level.
+
+\begin{table}[ht!]\centering\small\caption{Location-specific plain and square-root OLS on the same held-out observations. Both use the full predictors. Scores are averaged equally across locations after predictions are expressed in concentration units.}\label{tab:root}\vspace{3pt}
+\begin{tabular}{@{}llrrrrrr@{}}\toprule
+& &\multicolumn{3}{c}{Plain multiple OLS}&\multicolumn{3}{c}{Square-root OLS}\\
+Dataset & Hours ahead & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE\\\midrule
+\csname @@input\endcsname exhibits/transformed_comparison.tex \bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[ht!]\centering\includegraphics[width=.88\linewidth]{exhibits/regression_forecasts.pdf}
+\caption{Observed \PM\ and one-hour forecasts from full pooled MLR and location-specific square-root OLS in London and Dongsi. Each point is aligned to the hour being predicted. Gaps indicate unavailable evaluation rows.}\end{figure}
+
+\textbf{Summary and interpretation.} The transformation slightly reduced Global RMSE at 6 hours (6.213 to 6.193) and 24 hours (7.476 to 7.425). It increased one-hour error in Global (2.189 to 2.567) and especially in Beijing (17.799 to 29.233). Plain multiple OLS had lower RMSE at all three Beijing horizons. This matched comparison holds the locations and predictors fixed. The observed advantage of the transformation is confined to two Global horizons.
+
+\clearpage
+\subsection{ARIMA and seasonal ARIMA}\label{sec:time-series}
+\textbf{Forecasting question.} Can a location's hourly \PM\ history beat persistence, which repeats the latest reading? We fitted each model at each of the 18 locations and evaluated its 1-, 6-, and 24-hour forecasts on the same test observations as the regressions.
+
+\textbf{Model specifications.} Both models fit $w_t=\phi w_{t-1}+\varepsilon_t+\theta\varepsilon_{t-1}$ without drift, where $\varepsilon_t$ is the forecast innovation. ARIMA$(1,1,1)$ uses the hourly change $w_t=y_t-y_{t-1}$. SARIMA$(1,0,1)(0,1,0)_{24}$ uses the change since the same hour yesterday, $w_t=y_t-y_{t-24}$. During testing, each new reading updates the model state while the fitted coefficients stay fixed.
+
+\begin{table}[ht!]\centering\small
+\caption{Held-out time-series forecasts. The persistence column gives the RMSE to beat in each row. RMSE and MAE are in \unit. Each city or station contributes equally within its dataset.}\label{tab:time-series}\vspace{3pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+& & Persistence &\multicolumn{3}{c}{ARIMA}&\multicolumn{3}{c}{SARIMA}\\
+\cmidrule(lr){4-6}\cmidrule(l){7-9}
+Dataset & Hours ahead & RMSE & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE\\\midrule
+\csname @@input\endcsname exhibits/time_series_comparison.tex \bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[ht!]\centering
+\includegraphics[width=.93\linewidth]{exhibits/time_series_rmse.pdf}
+\caption{Change in forecast error at each horizon. Positive values mean the model reduced average test RMSE compared with repeating the latest \PM\ reading. Each location has equal weight.}\label{fig:time-series-rmse}
+\end{figure}
+
+\textbf{Global cities.} At one hour, ARIMA reduced average RMSE from 2.402 to 2.242 and beat persistence in five of six cities. Its MAE of 1.357 was the lowest of all twelve forecasting specifications, although full-feature pooled MLR had a lower RMSE (2.169). At six hours, daily SARIMA had the lowest RMSE of the three methods in Table~\ref{tab:time-series} (7.078), beating persistence in three cities. At 24 hours, persistence outperformed both time-series fits in every city.
+
+\textbf{Beijing stations.} At one hour, ARIMA beat persistence at all twelve stations, reducing average RMSE from 18.874 to 18.297. By six hours the advantage was small (54.086 versus 54.154). Daily SARIMA had higher RMSE than persistence at every station and horizon. Its 24-hour RMSE reached 91.811, compared with 86.476 for persistence and 70.952 for ridge regression.
+
+\textbf{Interpretation.} Figure~\ref{fig:time-series-rmse} shows that hourly differencing helped most at one hour. Daily differencing beat persistence on average only for the six-hour Global forecast. At 24 hours, both models had negative average location-level $R^2$ in both datasets. These findings apply to the two fixed model orders tested.
 
 \clearpage
 \section{Geographic consistency}

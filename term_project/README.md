@@ -1,10 +1,27 @@
-# Air-quality term project
+# Forecasting hourly PM2.5 in six cities and twelve Beijing stations
 
-The project forecasts PM2.5 at 1-, 6-, and 24-hour horizons using Global and Beijing air-quality data.
+## Problem statement
+
+An air-quality reading tells us how polluted the air is now. How far ahead can it help us anticipate a change? We use measurements available at a given hour to forecast **PM2.5 at the same location 1, 6 and 24 hours later**. PM2.5 is the mass of fine airborne particles up to about 2.5 micrometers in diameter per cubic meter of air (µg/m³). For example, a forecast made at noon in London predicts concentrations in London at 1 p.m., 6 p.m. and noon the next day.
+
+## Datasets
+
+| Dataset | Coverage | What one raw row records | Raw rows |
+| --- | --- | --- | ---: |
+| [Global Air Quality, Kaggle](https://www.kaggle.com/datasets/youssefelebiary/global-air-quality-2023-6-cities) | Brasília, Cairo, Dubai, London, New York and Sydney, January–December 2023 | One city’s pollutant readings and air quality index (AQI) for one hour | 52,560 |
+| [Beijing Multi-Site Air Quality, UCI](https://doi.org/10.24432/C5RK5G) | 12 stations in Beijing, March 2013–February 2017 | One station’s pollutant readings and associated weather measurements for one hour | 420,768 |
+
+Both datasets record PM2.5, PM10, carbon monoxide, nitrogen dioxide, sulfur dioxide and ozone. Beijing adds temperature, pressure, dew point, rainfall, wind speed and wind direction. We exclude Global’s AQI from the predictors. [Raw CSV files](datasets/)
+
+## What we compare
+
+We ask whether recent PM2.5 history, other pollutants, time of day and local weather improve forecasts, and whether the same method works best an hour ahead and a day ahead. Global provides a comparison across cities, while Beijing shows how performance varies among stations within one region.
+
+At each horizon, models forecast the same held-out observations. We compare them with two baselines at each location. **Persistence** repeats the latest PM2.5 reading. **Training mean** predicts the location’s average training target for that horizon. We calculate forecast error separately for each location, then average equally across the six cities or twelve stations. Lower root mean squared error (RMSE) means the forecasts were closer to the observed concentrations, with larger misses weighted more heavily. [Full test scores](report/model_comparison.csv)
 
 ## Final term project report
 
-The [report PDF](report/term_project_report.pdf) compares twelve forecasting specifications across 18 locations. The [LaTeX source](report/term_project_report.tex), [Overleaf source bundle](report/term_project_overleaf.zip), and [full test scores](report/model_comparison.csv) accompany the report. The comparison includes the original five methods, simple OLS, ridge, square-root response regression, ARIMA, SARIMA, and Disha Dhangar’s two [pooled MLR fits](mlr.ipynb). Run the MLR notebook from the term project directory to regenerate its [pooled scores](results/mlr/pooled_scores.csv) and [per-location scores](results/mlr/by_location.csv). The report uses the latter for comparison with the other models.
+The [report PDF](report/term_project_report.pdf) compares twelve forecasting specifications across 18 locations. The [LaTeX source](report/term_project_report.tex), [Overleaf upload folder](report/overleaf), and [full test scores](report/model_comparison.csv) accompany the report. The comparison includes the original five methods, simple OLS, ridge, square-root response regression, ARIMA, SARIMA, and Disha Dhangar’s two [pooled MLR fits](mlr.ipynb). Run the MLR notebook from the term project directory to regenerate its [pooled scores](results/mlr/pooled_scores.csv) and [per-location scores](results/mlr/by_location.csv). The report uses the latter for comparison with the other models.
 
 From the repository root, with the processed exports, original model outputs, NumPy, pandas, scikit-learn, statsmodels and Matplotlib available, run:
 
@@ -14,11 +31,12 @@ python3 term_project/sarima_model.py --model sarima
 python3 term_project/regression_comparison.py
 python3 term_project/feature_selection.py
 python3 term_project/report/build_exhibits.py
+python3 term_project/report/check_regression_fits.py
 cd term_project/report
 tectonic term_project_report.tex
 ~~~
 
-The supplied tables and figures allow LaTeX compilation without a modeling environment. For Overleaf, upload the zip and select term_project_report.tex as the main file.
+The supplied tables and figures allow LaTeX compilation without a modeling environment. For Overleaf, upload [main.tex](report/overleaf/main.tex) and the [images folder](report/overleaf/images) together at the project root. The standalone main file contains all report tables.
 
 ## Integrated updates — November 17, 2026
 
