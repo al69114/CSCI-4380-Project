@@ -2,6 +2,24 @@
 
 The project forecasts PM2.5 at 1-, 6-, and 24-hour horizons using Global and Beijing air-quality data.
 
+## Final term project report
+
+The [report PDF](report/term_project_report.pdf) compares twelve forecasting specifications across 18 locations. The [LaTeX source](report/term_project_report.tex), [Overleaf source bundle](report/term_project_overleaf.zip), and [full test scores](report/model_comparison.csv) accompany the report. The comparison includes the original five methods, simple OLS, ridge, square-root response regression, ARIMA, SARIMA, and Disha Dhangar’s two [pooled MLR fits](mlr.ipynb). Run the MLR notebook from the term project directory to regenerate its [pooled scores](results/mlr/pooled_scores.csv) and [per-location scores](results/mlr/by_location.csv). The report uses the latter for comparison with the other models.
+
+From the repository root, with the processed exports, original model outputs, NumPy, pandas, scikit-learn, statsmodels and Matplotlib available, run:
+
+~~~bash
+python3 term_project/sarima_model.py --model arima
+python3 term_project/sarima_model.py --model sarima
+python3 term_project/regression_comparison.py
+python3 term_project/feature_selection.py
+python3 term_project/report/build_exhibits.py
+cd term_project/report
+tectonic term_project_report.tex
+~~~
+
+The supplied tables and figures allow LaTeX compilation without a modeling environment. For Overleaf, upload the zip and select term_project_report.tex as the main file.
+
 ## Integrated updates — November 17, 2026
 
 The local branch includes the six upstream commits through `de819d26`. See [INTEGRATION_REVIEW.md](INTEGRATION_REVIEW.md) for changes and verification, and [SLIDE_UPDATES.md](SLIDE_UPDATES.md) for presentation wording.
@@ -39,5 +57,13 @@ Global's training period is January–September 2023, so its monthly plot is an 
 The EDA is descriptive. Run `python3 term_project/feature_selection.py` for the separate linear-regression feature-set comparison. It selects among pre-specified groups on chronological validation data within training. The NN permutation rankings summarize test-set model reliance. See [validation scores](results/feature_selection/validation_summary.csv) and [slide notes](SLIDE_UPDATES.md).
 
 ## Checking current model results
+
+### Seasonal ARIMA comparison
+
+Run `python3 term_project/sarima_model.py` with statsmodels (tested with 0.15.0), NumPy, pandas, and scikit-learn. The script fits one univariate SARIMA(1,0,1)(0,1,0,24) per city or station. The 24-hour seasonal difference compares PM2.5 with its value a day earlier. The order was specified in advance. Each fit uses valid hourly PM2.5 observations through the location's last training origin, including hours when unrelated variables are missing. After fitting, the model updates its state as new observations arrive and keeps its coefficients fixed. Missing hours stay on the hourly grid.
+
+The [SARIMA scores](results/sarima/summary.csv) use the same test origins, targets, metrics, and equal location weights as the original five-model comparison. [Per-location results](results/sarima/by_location.csv) include the number of forecasts scored at each horizon.
+
+### Five-model comparison
 
 With scikit-learn installed, run `python3 term_project/review_current_results.py`. This recalculates mean, persistence, and linear-regression scores, checks saved NN targets/baselines and summary aggregation, and writes `results/integration/`. It does not retrain the NN or random forest. The original result files are preserved.

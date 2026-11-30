@@ -1,0 +1,154 @@
+"""Rebuild the report figures, LaTeX tables and six-way test summary from saved results."""
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+REPORT = Path(__file__).resolve().parent
+ROOT = REPORT.parent
+OUT = REPORT / "exhibits"
+RESULTS = ROOT / "results"
+MODELS = ["Mean", "Persistence", "Simple regression", "Linear Regression", "Ridge",
+          "Pooled MLR (all)", "Pooled MLR (selected)", "Square-root regression", "ARIMA", "SARIMA", "Random Forest", "Neural Network"]
+LABELS = ["Training mean", "Persistence", "Simple OLS", "Multiple OLS", "Ridge",
+          "Pooled MLR (all)", "Pooled MLR (selected)", "Square-root OLS", "ARIMA", "SARIMA", "Random forest", "MLP"]
+KEY = ["dataset", "location", "horizon", "model"]
+METRICS = ["rmse", "mae", "r2", "mse"]
+HOURS = [1, 6, 24]
+
+
+def scores():
+    simple = pd.read_csv(RESULTS / "integration/current_baselines.csv")
+    rf = pd.read_csv(ROOT / "baseline_results.csv").query('model == "Random Forest"')
+    nn = pd.read_csv(RESULTS / "nn/nn_all_runs.csv").query('model == "Neural Network"')
+    frames = [simple, rf, nn, pd.read_csv(RESULTS / "regressions/by_location.csv"),
+              pd.read_csv(RESULTS / "mlr/by_location.csv")]
+    for model in ("ARIMA", "SARIMA"):
+        frames.append(pd.read_csv(RESULTS / model.lower() / "by_location.csv").assign(model=model))
+    runs = pd.concat(frames, ignore_index=True)
+    runs["mse"] = runs.rmse ** 2
+    assert np.isfinite(runs[METRICS]).all().all()
+    for (dataset, field) in [("global", "City"), ("beijing", "station")]:
+        counts = pd.read_csv(ROOT / f"processed/{dataset}_test_info.csv")[field].value_counts()
+        part = runs[runs.dataset == dataset]
+        for name in MODELS:
+            cells = part[part.model == name]
+            expected = pd.MultiIndex.from_product([sorted(counts.index), HOURS], names=["location", "horizon"])
+            groups = cells.groupby(["location", "horizon"])
+            pd.testing.assert_index_equal(groups.size().index, expected)
+            if name in ["Random Forest", "Neural Network"]:
+                assert all(sorted(seeds) == list(range(5)) for _, seeds in groups.seed)
+            else:
+                assert (groups.size() == 1).all()
+            size = cells.dropna(subset=["n_test"])
+            assert (size.n_test == size.location.map(counts)).all()
+    by_site = runs.groupby(KEY)[METRICS].mean().reset_index()
+    summary = by_site.groupby(["dataset", "horizon", "model"])[METRICS].mean().reset_index()
+    original = pd.read_csv(RESULTS / "integration/current_model_comparison.csv")
+    audit = original.merge(summary, on=["dataset", "horizon", "model"], validate="one_to_one")
+    assert len(audit) == len(original) == 30
+    for metric in ("rmse", "r2", "mae"):
+        np.testing.assert_allclose(audit[metric+"_x"], audit[metric+"_y"], rtol=1e-9)
+    summary.to_csv(REPORT / "model_comparison.csv", index=False)
+    return summary, by_site
+
+
+def write_rows(filename, rows):
+    (OUT / filename).write_text("".join(" & ".join(row) + r" \\" + "\n" for row in rows))
+
+
+def make_tables(summary, by_site):
+    for ds in ("global", "beijing"):
+        part = summary[summary.dataset == ds].set_index(["model", "horizon"])
+        for metrics in [("rmse", "r2"), ("mae", "mse")]:
+            rows = []
+            for name, label in zip(MODELS, LABELS):
+                row = [label]
+                for metric in metrics:
+                    for h in HOURS:
+                        vals = part.xs(h, level="horizon")[metric]
+                        val = vals[name]
+                        s = f"{val:.2f}" if metric == "mse" else f"{val:.3f}"
+                        if val == (vals.max() if metric=="r2" else vals.min()):
+                            s = r"\textbf{" + s + "}"
+                        row.append(s)
+                rows.append(row)
+            write_rows(f"{ds}_{metrics[0]}.tex", rows)
+    pooled = pd.read_csv(RESULTS / "mlr/pooled_scores.csv")
+    pooled["h"] = pooled.Horizon.str.removesuffix("hr").astype(int)
+    pooled = pooled.set_index(["Dataset", "h", "Features"])
+    rows = []
+    for dataset in ("Global", "Beijing"):
+        for h in HOURS:
+            row = [dataset, str(h)]
+            for feature_set in ("All", "Selected"):
+                values = pooled.loc[(dataset, h, feature_set)]
+                row.extend(f"{values[metric]:.3f}" for metric in ("RMSE", "R2", "MAE"))
+            rows.append(row)
+    write_rows("mlr_pooled.tex", rows)
+    geo = []
+    label = dict(zip(MODELS, LABELS))
+    for (ds, name), group in by_site[by_site.horizon == 24].groupby(["dataset","location"],sort=True):
+        q = group.set_index("model")
+        best = q.rmse.idxmin()
+        geo.append([ds.title(), name, f"{q.at['Persistence','rmse']:.2f}", f"{q.at['Linear Regression','rmse']:.2f}",
+                    f"{q.at['Linear Regression','r2']:.3f}",label[best], f"{q.at[best,'rmse']:.2f}"])
+    write_rows("locations.tex",geo)
+
+
+def make_figures():
+    plt.rcParams.update({"font.size":9,"axes.spines.top":False,"axes.spines.right":False,
+                         "pdf.fonttype":42,"axes.titlesize":10})
+    fig, axes = plt.subplots(1,2, figsize=(7.5,2.55),layout="constrained")
+    cols = ["PM2.5","PM10","CO","NO2","O3","PM25_lag1","PM25_roll24"]
+    for ax, ds in zip(axes,("global","beijing")):
+        corr = pd.read_csv(ROOT/f"eda/tables/{ds}_forecast_correlations.csv",index_col=0).loc[cols]
+        ax.imshow(corr, vmin=-1,vmax=1,cmap="RdBu_r", aspect="auto")
+        ax.set(xticks=range(3),xticklabels=["1 h","6 h","24 h"],yticks=range(len(cols)),
+               yticklabels=["PM2.5","PM10","CO","NO₂","O₃","1 h lag","24 h mean"],title=ds.title())
+        for (i,j),r in np.ndenumerate(corr.to_numpy()):
+            ax.text(j,i,f"{r:.2f}",ha="center",va="center",color="white" if abs(r)>.67 else "black",fontsize=8)
+    fig.savefig(OUT/"training_correlations.pdf")
+    plt.close(fig)
+    fig, axes = plt.subplots(2,2,figsize=(7.5,4.0),layout="constrained")
+    for col,ds in enumerate(("global","beijing")):
+        x = pd.read_csv(ROOT/f"processed/X_{ds}_train.csv",usecols=["PM2.5"])["PM2.5"]
+        cutoff = x.quantile(.99)
+        ax = axes[0,col]
+        ax.hist(x, bins=np.linspace(0,cutoff,36), color="#377187",weights=np.full(len(x),100/len(x)))
+        ax.axvline(x.median(),color="#ad4f26",lw=1.6,ls="--")
+        ax.set(title=f"{ds.title()} training observations",xlabel="PM2.5 (µg/m³)",ylabel="% of all rows per bin")
+        months=pd.read_csv(ROOT/f"eda/tables/{ds}_month_patterns.csv")
+        weighted=(months["mean"]*months["count"]).groupby(months.month).sum()/months.groupby("month")["count"].sum()
+        ax=axes[1,col]
+        ax.plot(weighted.index,weighted,marker="o",ms=4,color="#377187")
+        ax.set(xlim=(.7,12.3),xticks=[1,3,6,9,12],xlabel="Calendar month",ylabel="Mean PM2.5 (µg/m³)")
+    fig.savefig(OUT/"training_profiles.pdf")
+    plt.close(fig)
+    p=pd.read_csv(RESULTS/"nn/nn_test_predictions.csv").query("horizon==24")
+    fig,axes=plt.subplots(2,2,figsize=(7.5,4.4),layout="constrained")
+    for col,(ds,loc) in enumerate([("global","London"),("beijing","Dongsi")]):
+        data=p[(p.dataset==ds)&(p.location==loc)]
+        y=data.actual.to_numpy()
+        pred=data.nn_pred.to_numpy()
+        for ax,xx,yy,ylab in [(axes[0,col],y,pred,"Predicted PM2.5"),(axes[1,col],pred,y-pred,"Observed − predicted")]:
+            ax.hexbin(xx,yy,gridsize=30,bins="log",mincnt=1,cmap="Blues",linewidths=.15)
+            ax.set_ylabel(ylab)
+        bounds=[min(y.min(),pred.min()),max(y.max(),pred.max())]
+        axes[0,col].plot(bounds,bounds,ls="--",lw=1,color="#ad4f26")
+        axes[0,col].set(title=f"{loc} · {len(y):,} forecasts",xlabel="Observed PM2.5")
+        axes[1,col].axhline(0,ls="--",lw=1,color="#ad4f26")
+        axes[1,col].set_xlabel("Predicted PM2.5")
+        high=y>=np.quantile(y,.9)
+        print(loc,"top decile mean residual",np.mean((y-pred)[high]),"overall",np.mean(y-pred))
+    fig.savefig(OUT/"forecast_diagnostics.pdf")
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    make_tables(*scores())
+    make_figures()

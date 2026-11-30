@@ -1,0 +1,172 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{amsmath,booktabs,graphicx,hyperref}
+\hypersetup{hidelinks,pdftitle={Predicting Air Quality Across Global Cities},pdfauthor={CSCI 4340 project team}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\textfloatsep}{9pt}
+\setlength{\intextsep}{7pt}
+\newcommand{\PM}{PM$_{2.5}$}
+\newcommand{\unit}{$\mu$g/m$^3$}
+\newcommand{\scoretable}[5]{\begin{table}[ht!]\centering\small
+\caption{#1}\label{#5}\vspace{3pt}
+\begin{tabular*}{0.94\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}\toprule
+& \multicolumn{3}{c}{#2} & \multicolumn{3}{c}{#3}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & 1 h & 6 h & 24 h & 1 h & 6 h & 24 h\\ \midrule
+\csname @@input\endcsname exhibits/#4.tex \bottomrule
+\end{tabular*}\end{table}}
+\begin{document}
+\begin{center}
+{\LARGE Predicting Air Quality Across Global Cities}\\[3pt]
+{\large Hourly fine-particle forecasts in six cities and twelve Beijing stations}\\[10pt]
+Disha Dhangar, Adithya Lakshmikanth, Aastha Mishra, Ellie Truong, Amy Vu\\
+CSCI 4340 $\cdot$ Data Science II Term Project $\cdot$ November 2026
+\end{center}
+
+\section{Problem statement and research questions}
+At noon, a city or monitoring station can report its current particulate concentration. How accurately can that site anticipate the concentration at 1 p.m., 6 p.m., or noon tomorrow? Our target is \PM, the mass concentration of airborne particles with diameters of approximately 2.5 micrometers or smaller. At each forecast origin $t$, we predict the observed concentration at the same location at $t+h$, for $h=1,6,24$ hours. These are point forecasts in \unit.
+
+We compare twelve forecasting specifications, including the training mean and persistence as reference forecasts. We ask which methods improve on carrying the most recent reading forward, whether the ranking changes with the forecast horizon, and how consistent the results are across locations. A second question concerns the inputs: how much do other pollutants, recent history, the time of day, and Beijing's weather measurements add to the current \PM\ reading?
+
+\section{Data collection and observation units}
+The study uses two public historical datasets. The 2023 Global Air Quality dataset covers Brasília, Cairo, Dubai, London, New York, and Sydney. The UCI Beijing Multi-Site Air Quality dataset covers twelve stations within one metropolitan region. Its hourly air-quality observations are paired with measurements from nearby weather stations. We use each source in its original period and evaluate forecasts within each location.
+
+\begin{table}[ht!]\centering\small\caption{Source coverage and supervised observations used in evaluation.}\vspace{3pt}
+\begin{tabular}{@{}lll@{}}\toprule
+Characteristic & Global Air Quality & Beijing Multi-Site Air Quality\\\midrule
+One raw observation & One city-hour & One station-hour\\
+Period & January--December 2023 & March 2013--February 2017\\
+Locations & 6 cities & 12 monitoring stations\\
+Raw rows & 52,560 & 420,768\\
+Rows after complete-case cleaning & 52,560 & 382,168\\
+Supervised training origins & 39,102 & 236,547\\
+Supervised test origins & 13,104 & 79,830\\
+Predictors in full export & 14 & 35\\\bottomrule
+\end{tabular}\end{table}
+
+Both sources record \PM, PM$_{10}$, CO, NO$_2$, SO$_2$, and O$_3$. Beijing also supplies temperature, pressure, dew point, rainfall, wind speed, and wind direction. The Global source includes an air quality index (AQI). We excluded AQI from the predictors and used the pollutant readings directly. Source links and reproducibility instructions appear in the appendix.
+
+\textbf{Principal finding.} One-hour models captured most within-location variation on the test period. By the next day, simple regression on the current reading led the Global cities (average $R^2=0.129$), and ridge led Beijing ($R^2=0.236$). A model that performs well an hour ahead can therefore offer much less guidance about tomorrow.
+
+\clearpage
+\section{Preprocessing and chronological evaluation periods}
+We ordered observations by location and timestamp, checked duplicate location-hours, and removed incomplete measurement rows. The complete-case step removed 38,600 Beijing rows; Global contained no missing rows under these checks. The duplicate and negative-pollutant checks removed zero additional rows in either source. We retained high measured concentrations because a pollution peak is an important part of the forecasting task.
+
+For each location we matched future targets by exact timestamp. A missing hour therefore cannot turn a two-hour interval into a one-hour forecast. We required all three future targets for a common evaluation population. We added \PM\ readings from exactly 1, 2, and 3 hours earlier, the mean over the trailing 24 hours (including the current hour, with at least 12 observations), and sine/cosine pairs for hour and month. Beijing wind direction was one-hot encoded.
+
+Testing began October 1, 2023 for Global and March 1, 2016 for Beijing. We kept a training origin only when its latest target, 24 hours later, preceded the test cutoff. The remaining training and test counts are in Table~1. Origins whose targets crossed the split were omitted. Global times use UTC. Beijing uses the recorded station clock.
+
+\section{Exploratory data analysis}
+\begin{figure}[ht!]\centering\includegraphics[width=.93\linewidth]{exhibits/training_profiles.pdf}
+\caption{Training \PM\ distributions and monthly means. The dashed line marks the median. For readability the histograms stop at the 99th percentile, with bin percentages calculated using all training rows. Monthly means include the full range.}\end{figure}
+
+The training median was 14.1 \unit\ in Global and 56.0 in Beijing. High readings pulled the respective means up to 19.08 and 79.64. The 95th percentiles were 53.7 and 238, and the maxima reached 143.4 and 844. These tails make RMSE especially sensitive to missed peaks. Across Beijing's retained training observations, March had the highest mean (96.96) and August the lowest (56.70). Global training covers January through September only. Its observed monthly range, from 16.62 in January to 20.53 in August, describes part of one year.
+
+\clearpage
+\subsection{Pollutant relationships and forecast horizon}
+PM$_{10}$ had the strongest same-hour Pearson correlation with \PM\ among the other measured pollutants: 0.891 in Global and 0.877 in Beijing. After removing each location's training mean from each variable, these correlations were 0.787 and 0.878. Differences in average pollution between cities account for part of the pooled Global relationship.
+
+\begin{figure}[ht!]\centering\includegraphics[width=.96\linewidth]{exhibits/training_correlations.pdf}
+\caption{Pooled training correlations between selected measurements at forecast time and the future \PM\ target. Each column uses the target at the indicated horizon.}\end{figure}
+
+Current \PM\ tracked the next hour strongly in both sources ($r=0.98$ and $0.97$). By 24 hours, the correlations were 0.77 and 0.41. These pooled training correlations can remain high when persistently more polluted cities have higher readings at both times. The later test evaluates changes within each city or station and answers a different question.
+
+\section{Feature selection}
+We compared cumulative groups of inputs using multiple linear regression. For each location the final 15\% of training observations formed a chronological validation set, with a 24-hour separation from the fitting origins. For each dataset and horizon we averaged validation RMSE equally across locations. Beijing's full validation regression used one reference wind direction with the intercept, giving 34 columns for that fit.
+
+\begin{table}[ht!]\centering\small\caption{Validation RMSE by candidate feature group (\unit). Bold marks the minimum.}\vspace{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+&\multicolumn{3}{c}{Global}&\multicolumn{3}{c}{Beijing}\\
+Group & 1 h & 6 h & 24 h & 1 h & 6 h & 24 h\\\midrule
+Current \PM &2.629&7.749&8.512&21.560&61.416&89.128\\
+Add three lags and trailing mean &2.410&7.371&\textbf{8.419}&20.493&60.800&88.977\\
+Add other pollutants &2.388&7.174&8.655&20.403&61.187&90.029\\
+Add hour and month &\textbf{2.381}&\textbf{7.148}&8.926&20.346&60.188&89.655\\
+Add weather &---&---&---&\textbf{20.240}&\textbf{59.275}&\textbf{88.966}\\\bottomrule
+\end{tabular}\end{table}
+
+The full 14-input Global group gave the lowest short-horizon error; the five \PM\ inputs had the smallest 24-hour validation error. Beijing's full group led at all horizons, although its 24-hour improvement over the five-input group was just 0.011 \unit. The full-input models in the test tables retain their original specifications. The feature-group experiment describes validation performance separately.
+
+\clearpage
+\section{Modeling techniques and rationale}
+\textbf{Reference forecasts.} The training mean predicts the location's average training target for that horizon. Persistence predicts the current \PM\ reading at every horizon, $\hat y_{t+h}=y_t$. It tests whether learning improves on a simple rule that is already strong one hour ahead.
+
+\textbf{Linear and transformed regressions.} Simple ordinary least squares (OLS) predicts $\hat y_{t+h}=a_h+b_h y_t$ separately at each location. It can shrink a high reading toward the location's typical level as the horizon grows. Multiple OLS uses the full feature set. Ridge keeps those predictors and penalizes large coefficients, which can stabilize fits when pollutant and lag variables track one another. We standardized predictors within the fitting sample, chose $\alpha$ from $\{0.1,1,10,100,1000\}$ using the last 15\% of each location's training rows with a 24-hour gap, and refit on the full training period.
+
+Square-root OLS tests the proposal's transformed-response approach. We fit the square root of future \PM\ on the full inputs. To return to concentration units, we square the nonnegative fitted root and add the mean squared training residual on the root scale. This approximates the conditional mean under a constant residual variance. A single correction may be inadequate at extreme concentrations.
+
+\textbf{ARIMA and seasonal ARIMA.} Each time-series model uses hourly \PM\ history from one location. ARIMA$(1,1,1)$ models hour-to-hour changes using one autoregressive term and one moving-average error term. SARIMA$(1,0,1)(0,1,0)_{24}$ instead models the difference from the same hour on the previous day. Both specifications omit drift. These fixed orders contrast hourly and daily differencing; the study did not search for optimal orders. Parameters are estimated through the last training origin. At test time, parameters stay fixed and the state updates as readings arrive. Missing hours remain on the hourly grid. Valid \PM\ readings can update the state even when other pollutants or weather are missing.
+
+\textbf{Random forest and multilayer perceptron.} The forest averages 100 regression trees to capture nonlinear interactions. Each split considers half of the predictors, and each leaf requires at least five samples. The three-layer MLP has an input layer, one ReLU hidden layer and one output. We standardized its predictors and target using fitting data, trained with Adam at 0.001, used batches of 256 and stopped after 15 epochs without validation improvement (maximum 150). Validation on London and Cairo or Dongsi and Huairou selected 128 hidden units for Global and 16 for Beijing, with weight decay 0.001 for both. The MLP reserves its validation period for early stopping. Forest and MLP scores average five seeds.
+
+\subsection{Scoring}
+All models forecast the same held-out targets. For errors $e_i=y_i-\hat y_i$, we compute $\mathrm{MAE}=\sum|e_i|/n$, $\mathrm{MSE}=\sum e_i^2/n$, $\mathrm{RMSE}=\sqrt{\mathrm{MSE}}$, and $R^2=1-\sum e_i^2/\sum(y_i-\bar y_{\rm test})^2$. We compute metrics within each location and horizon, average seeds where applicable, then weight locations equally. RMSE and MAE are in \unit. The test-period mean defines zero on the $R^2$ scale. A negative score indicates larger squared error than that reference.
+
+\clearpage
+\section{Held-out forecasting results}
+\scoretable{Global test results averaged over six cities.}{RMSE (\unit)}{$R^2$}{global_rmse}{tab:global}
+Full-feature pooled MLR had the smallest Global one-hour RMSE (2.169), about 10\% below persistence and slightly below location-specific multiple OLS (2.189). The random forest led at six hours (6.161). At 24 hours, simple OLS using only the current reading achieved 7.115 and the highest average $R^2$ (0.129). Learning a separate slope and intercept at each city improved on carrying the latest value forward (8.215). The historical mean itself beat persistence at 24 hours (8.146 versus 8.215).
+
+\scoretable{Beijing test results averaged over twelve stations.}{RMSE (\unit)}{$R^2$}{beijing_rmse}{tab:beijing}
+The MLP led Beijing at 1 and 6 hours. At 6 hours, its RMSE of 48.966 was only 0.004 below the forest's 48.970. At 24 hours, ridge averaged 70.952 and multiple OLS 71.020, both about 18\% below persistence. Bold entries indicate the best unrounded score in each column. Small differences establish the ordering on this test period; uncertainty in that ordering remains.
+
+ARIMA improved on one-hour persistence in both datasets. The daily SARIMA beat persistence only in the Global six-hour comparison (7.078 versus 7.341). At 24 hours both time-series specifications had negative average $R^2$ in both datasets. These results speak to the fitted orders and available histories. Other choices of differencing and lag orders would require their own validation.
+
+\clearpage
+\subsection{Disha Dhangar's pooled multiple linear regression}
+Dhangar's MLR notebook asks whether the same regression coefficients can serve all six cities or all twelve Beijing stations. Within each dataset, a multi-output fit learns a separate intercept and slope vector for each forecast horizon from all training locations together. Location-specific multiple OLS in the main tables instead learns its own coefficients at each location. Both approaches use identical supervised test rows.
+
+The full-feature specification uses 14 Global inputs or 35 Beijing inputs. The second specification screens predictors on training data by their univariate F-statistics for the 1-hour and 6-hour targets and retains the union of the top six from each ranking. That same subset is used at 24 hours. Global retained current \PM, PM$_{10}$, the three hourly \PM\ lags, and the trailing 24-hour mean. Beijing also retained CO. The full-feature fit had lower average location RMSE than the selected fit at every horizon in both datasets.
+
+\begin{table}[ht!]\centering\small
+\caption{Dhangar's notebook scores computed over all test rows in each dataset. Tables~\ref{tab:global} and~\ref{tab:beijing} score the same predictions separately within each location before averaging.}\vspace{4pt}
+\begin{tabular}{@{}llrrrrrr@{}}\toprule
+& &\multicolumn{3}{c}{All predictors}&\multicolumn{3}{c}{Selected predictors}\\
+Dataset & Hours ahead & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE\\\midrule
+\csname @@input\endcsname exhibits/mlr_pooled.tex \bottomrule
+\end{tabular}\end{table}
+
+\textbf{Why scoring by location matters.} At 24 hours, full-feature pooled MLR scored $R^2=0.677$ when all Global test rows were evaluated together, but its average city-level $R^2$ was $-0.080$. The pooled statistic uses one overall test mean, so it also rewards predicting differences in average concentrations between cities. The city-level statistic uses each city's own test mean, which makes it more informative about local changes. The same model and predictions underlie both numbers.
+
+\textbf{Comparison with the other forecasts.} At one hour, pooled MLR improved on site-specific multiple OLS in Global (2.169 versus 2.189 \unit). At 24 hours in Beijing, it finished just behind ridge (70.975 versus 70.952) and ahead of site-specific multiple OLS (71.020). Global's best day-ahead result still came from simple OLS using the current reading alone. These comparisons use the equal-location scoring rule throughout.
+
+\clearpage
+\section{Geographic consistency}
+Table~\ref{tab:sites} holds the 24-hour horizon fixed. Multiple OLS provides a common model across every row. The final two columns show the lowest observed RMSE across all twelve specifications at that site. Selecting a different model for each site using this test table would require another period for independent evaluation.
+
+\begin{table}[ht!]\centering\small\caption{Day-ahead scores at each location. RMSE is measured in \unit.}\label{tab:sites}\vspace{4pt}
+\begin{tabular}{@{}llrrrlr@{}}\toprule
+& & Persistence & \multicolumn{2}{c}{Multiple OLS} & \multicolumn{2}{c}{Lowest test RMSE}\\
+Dataset & Location & RMSE & RMSE & $R^2$ & Method & RMSE\\\midrule
+\csname @@input\endcsname exhibits/locations.tex \bottomrule\end{tabular}\end{table}
+
+\textbf{Beijing.} Multiple OLS improved on persistence at every station. Its $R^2$ ranged from 0.176 in Huairou to 0.273 in Tiantan. Full-feature pooled MLR led at five stations, ridge at three, and random forest and location-specific multiple OLS at two each. The close overall ridge--OLS result therefore reflects several small station-level differences.
+
+\textbf{Global.} Multiple OLS had negative $R^2$ in Brasília, London, and Sydney. In London and Sydney it nevertheless had lower RMSE than persistence: persistence and the test-period mean are different benchmarks. In Brasília, multiple OLS increased RMSE from 3.42 to 3.84 relative to persistence, while ridge reduced it to 3.00. Simple OLS led the Global day-ahead average and ranked first in Cairo, Dubai, and Sydney. These differences support reporting each city's performance alongside the overall mean.
+
+\textbf{Feature interpretation.} In the original MLP, a separate test-period permutation analysis shuffled one input group at a time for seed zero. Current \PM\ ranked first at 1 and 6 hours in Beijing; pressure ranked first at 24 hours. In Global, current \PM\ ranked first at 1 and 24 hours and hour of day ranked first at 6 hours. The rankings describe the fitted model's reliance on inputs. Correlation between inputs limits any interpretation of a single input's contribution.
+
+\clearpage
+\section{Forecast diagnostics, limitations, and recommendations}
+\begin{figure}[ht!]\centering\includegraphics[width=.95\linewidth]{exhibits/forecast_diagnostics.pdf}
+\caption{Day-ahead MLP forecasts at one Global city and one Beijing station. Darker cells contain more test observations (log count scale). The upper reference is perfect agreement. A positive residual in the lower panels indicates underprediction. Predictions average five seeds for each timestamp.}\end{figure}
+
+The day-ahead MLP tends to miss high observed concentrations at these two sites. Among the highest tenth of actual test readings, the mean observed-minus-predicted error was 5.83 \unit\ in London and 162.26 in Dongsi. Across all readings, the corresponding means were $-1.35$ and $+1.28$. An overall residual mean near zero can coexist with large misses during pollution peaks. These conditional values use an observed-outcome threshold and cannot identify a peak in advance. The illustrative plots use ensemble predictions; the main tables average individual-seed scores.
+
+\textbf{Recommendations.} For short-horizon use, retain persistence as a benchmark at each site and monitor whether the forecast improves on it over time. Full-feature pooled MLR is a strong Global one-hour starting point, and the forest and MLP merit comparison for Beijing six-hour forecasts. At 24 hours, compare simple OLS in Global and ridge in Beijing against local benchmarks on a new period. If the operational goal is to warn of high pollution, evaluate missed events and false alarms at a predefined concentration threshold alongside RMSE.
+
+\textbf{Limits and next study.} The test covers later hours at known locations. Global has a single calendar year, and Beijing's observations end in 2017. Location, period, concentration range, and weather availability all differ. Complete-case filtering may change the mix of conditions represented. The additional regression and ARIMA comparisons extend a project whose original test results had already been examined. A fresh year of station-matched observations would provide a stronger prospective comparison. Future work could also use archived weather forecasts available at issuance, evaluate additional time-series orders within training, and use rolling evaluation periods to measure ranking uncertainty.
+
+\clearpage
+\appendix
+\section{Error metrics and reproducibility}
+\scoretable{Global mean absolute and mean squared errors.}{MAE (\unit)}{MSE ($(\mu\mathrm{g/m^3})^2$)}{global_mae}{tab:gmae}
+\scoretable{Beijing mean absolute and mean squared errors.}{MAE (\unit)}{MSE ($(\mu\mathrm{g/m^3})^2$)}{beijing_mae}{tab:bmae}
+Averaging each location's MSE and averaging its RMSE give two distinct summaries. Global ARIMA had the lowest one-hour MAE (1.357), while full-feature pooled MLR had the lowest one-hour RMSE. Beijing random forest had the lowest MAE at all three horizons. The preferred method therefore also depends on how much weight the application assigns to large errors.
+
+\textbf{Reproduction.} The project uses Python, scikit-learn, PyTorch and statsmodels. The preprocessing and model notebooks supply the supervised exports and original five-model runs. The supplementary scripts reproduce feature-group validation, ARIMA/SARIMA and the three additional regressions. The report build checks location coverage, finite metrics, seed counts, and agreement with the original five-model table before generating the figures and tables. Commands and source files are listed in the project README.
+
+\textbf{Dataset references.} Y. Elebiary, \href{https://www.kaggle.com/datasets/youssefelebiary/global-air-quality-2023-6-cities}{\emph{Global Air Quality 2023 (6 Cities)}}, Kaggle.
+S. Chen, \href{https://doi.org/10.24432/C5RK5G}{\emph{Beijing Multi-Site Air Quality}}, UCI Machine Learning Repository (2017), DOI 10.24432/C5RK5G.
+\end{document}
