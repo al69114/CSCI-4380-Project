@@ -8,8 +8,14 @@ from sklearn.preprocessing import StandardScaler
 from review_current_results import ROOT, score
 
 ALPHAS = (0.1, 1., 10., 100., 1000.)
-
-
+TRANSFORM_COLS = ["PM2.5", "PM10", "CO", "NO2", "O3", "PM25_lag1", "PM25_lag2", 
+                  "PM25_lag3", "PM25_roll24", "RAIN", "WSPM", "PRES"]
+def expand(x):
+    """Return x plus squared and log1p columns, like [1, x, x^2, log(1+x)] in ScalaTion."""
+    cols = [c for c in TRANSFORM_COLS if c in x.columns]
+    sq = (x[cols] ** 2).add_suffix("_sq")
+    lg = np.log1p(x[cols]).add_suffix("_log")
+    return pd.concat([x, sq, lg], axis=1)
 def ridge(alpha):
     return make_pipeline(StandardScaler(), Ridge(alpha=alpha))
 
@@ -24,6 +30,7 @@ def main():
                        for split in ("train", "test")]
         # With an intercept, one wind direction serves as the OLS reference.
         predictors = x.columns.drop("wd_E", errors="ignore")
+        xe, xte = expand(x[predictors]), expand(xt[predictors])
         for name, group in train.groupby(loc):
             dates = group.Date.sort_values()
             val_start = dates.iloc[-round(.15 * len(dates))]
@@ -39,13 +46,16 @@ def main():
                     m = ridge(alpha).fit(x.loc[fit_idx], response.loc[fit_idx])
                     return np.mean((response.loc[val_idx] - m.predict(x.loc[val_idx])) ** 2)
                 alpha = min(ALPHAS, key=val_error)
+                
                 regularized = ridge(alpha).fit(x.loc[tr], response.loc[tr])
                 simple = LinearRegression().fit(x.loc[tr, ["PM2.5"]], response.loc[tr])
                 root_y = np.sqrt(response.loc[tr])
                 transformed = LinearRegression().fit(x.loc[tr, predictors], root_y)
                 variance = np.mean((root_y - transformed.predict(x.loc[tr, predictors])) ** 2)
                 root_hat = np.maximum(0, transformed.predict(xt.loc[te, predictors]))
+                feat = LinearRegression().fit(xe.loc[tr], response.loc[tr])
                 forecasts = {
+                    "Transformed regression": feat.predict(xte.loc[te]),
                     "Simple regression": simple.predict(xt.loc[te, ["PM2.5"]]),
                     "Ridge": regularized.predict(xt.loc[te]),
                     "Square-root regression": root_hat ** 2 + variance,

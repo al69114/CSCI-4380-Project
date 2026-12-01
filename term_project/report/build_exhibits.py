@@ -12,9 +12,9 @@ ROOT = REPORT.parent
 OUT = REPORT / "exhibits"
 RESULTS = ROOT / "results"
 MODELS = ["Mean", "Persistence", "Simple regression", "Linear Regression", "Ridge",
-          "Pooled MLR (all)", "Pooled MLR (selected)", "Square-root regression", "ARIMA", "SARIMA", "Random Forest", "Neural Network"]
+          "Pooled MLR (all)", "Pooled MLR (selected)", "Square-root regression", "Transformed regression","ARIMA", "SARIMA", "Random Forest", "Neural Network"]
 LABELS = ["Training mean", "Persistence", "Simple OLS", "Multiple OLS", "Ridge",
-          "Pooled MLR (all)", "Pooled MLR (selected)", "Square-root OLS", "ARIMA", "SARIMA", "Random forest", "MLP"]
+          "Pooled MLR (all)", "Pooled MLR (selected)", "Square-root OLS","Feature-transformed OLS", "ARIMA", "SARIMA", "Random forest", "MLP"]
 KEY = ["dataset", "location", "horizon", "model"]
 METRICS = ["rmse", "mae", "r2", "mse"]
 HOURS = [1, 6, 24]
@@ -94,7 +94,7 @@ def make_tables(summary, by_site):
     for dataset in ("global", "beijing"):
         for h in HOURS:
             row = [dataset.title(), str(h)]
-            for model in ("Linear Regression", "Square-root regression"):
+            for model in ("Linear Regression", "Square-root regression", "Transformed regression"):
                 values = fits.loc[(dataset, h, model)]
                 row.extend(f"{values[metric]:.3f}" for metric in ("rmse", "r2", "mae"))
             rows.append(row)

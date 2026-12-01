@@ -22,3 +22,4 @@ project/project/
 
 # OS cruft
 .DS_Store
+.venv/
