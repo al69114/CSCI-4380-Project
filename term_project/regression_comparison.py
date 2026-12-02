@@ -1,4 +1,4 @@
-"""Fit simple, ridge and square-root response regressions on the common test design."""
+"""Fit simple, ridge, square-root response and feature-transformed regressions."""
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression, Ridge
@@ -8,14 +8,28 @@ from sklearn.preprocessing import StandardScaler
 from review_current_results import ROOT, score
 
 ALPHAS = (0.1, 1., 10., 100., 1000.)
-TRANSFORM_COLS = ["PM2.5", "PM10", "CO", "NO2", "O3", "PM25_lag1", "PM25_lag2", 
+TRANSFORM_COLS = ["PM2.5", "PM10", "CO", "NO2", "O3", "PM25_lag1", "PM25_lag2",
                   "PM25_lag3", "PM25_roll24", "RAIN", "WSPM", "PRES"]
+
+
 def expand(x):
     """Return x plus squared and log1p columns, like [1, x, x^2, log(1+x)] in ScalaTion."""
     cols = [c for c in TRANSFORM_COLS if c in x.columns]
     sq = (x[cols] ** 2).add_suffix("_sq")
     lg = np.log1p(x[cols]).add_suffix("_log")
     return pd.concat([x, sq, lg], axis=1)
+
+
+def predict_expanded_ols(train, targets, test):
+    # Center to fit the intercept. Fix the relative singular-value cutoff used
+    # for the published scores because dense LinearRegression defaults vary.
+    center = train.to_numpy().mean(axis=0)
+    means = targets.to_numpy().mean(axis=0)
+    coefficients = np.linalg.lstsq(train.to_numpy() - center, targets.to_numpy() - means,
+                                   rcond=1e-6)[0]
+    return (test.to_numpy() - center) @ coefficients + means
+
+
 def ridge(alpha):
     return make_pipeline(StandardScaler(), Ridge(alpha=alpha))
 
@@ -39,8 +53,9 @@ def main():
             tr = dates.index
             te = test.index[test[loc] == name]
             assert dates.max() + pd.Timedelta(hours=24) < test.loc[te, "Date"].min()
-            for horizon in (1, 6, 24):
-                target = f"PM25_{horizon}hr_ahead"
+            targets = [f"PM25_{h}hr_ahead" for h in (1, 6, 24)]
+            expanded_predictions = predict_expanded_ols(xe.loc[tr], y.loc[tr, targets], xte.loc[te])
+            for i, (horizon, target) in enumerate(zip((1, 6, 24), targets)):
                 response = y[target]
                 def val_error(alpha):
                     m = ridge(alpha).fit(x.loc[fit_idx], response.loc[fit_idx])
@@ -53,9 +68,8 @@ def main():
                 transformed = LinearRegression().fit(x.loc[tr, predictors], root_y)
                 variance = np.mean((root_y - transformed.predict(x.loc[tr, predictors])) ** 2)
                 root_hat = np.maximum(0, transformed.predict(xt.loc[te, predictors]))
-                feat = LinearRegression().fit(xe.loc[tr], response.loc[tr])
                 forecasts = {
-                    "Transformed regression": feat.predict(xte.loc[te]),
+                    "Transformed regression": expanded_predictions[:, i],
                     "Simple regression": simple.predict(xt.loc[te, ["PM2.5"]]),
                     "Ridge": regularized.predict(xt.loc[te]),
                     "Square-root regression": root_hat ** 2 + variance,

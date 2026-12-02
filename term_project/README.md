@@ -21,7 +21,7 @@ At each horizon, models forecast the same held-out observations. We compare them
 
 ## Final term project report
 
-The [report PDF](report/term_project_report.pdf) compares twelve forecasting specifications across 18 locations. The [LaTeX source](report/term_project_report.tex), [Overleaf upload folder](report/overleaf), and [full test scores](report/model_comparison.csv) accompany the report. The comparison includes the original five methods, simple OLS, ridge, square-root response regression, ARIMA, SARIMA, and Disha Dhangar’s two [pooled MLR fits](mlr.ipynb). Run the MLR notebook from the term project directory to regenerate its [pooled scores](results/mlr/pooled_scores.csv) and [per-location scores](results/mlr/by_location.csv). The report uses the latter for comparison with the other models.
+The [report PDF](report/term_project_report.pdf) compares thirteen forecasting specifications across 18 locations. The [LaTeX source](report/term_project_report.tex), [Overleaf upload folder](report/overleaf), and [full test scores](report/model_comparison.csv) accompany the report. The comparison includes the original five methods, simple OLS, ridge, square-root response regression, feature-transformed regression, ARIMA, SARIMA, and Disha Dhangar’s two [pooled MLR fits](mlr.ipynb). Run the MLR notebook from the term project directory to regenerate its [pooled scores](results/mlr/pooled_scores.csv) and [per-location scores](results/mlr/by_location.csv). The report uses the latter for comparison with the other models.
 
 From the repository root, with the processed exports, original model outputs, NumPy, pandas, scikit-learn, statsmodels and Matplotlib available, run:
 

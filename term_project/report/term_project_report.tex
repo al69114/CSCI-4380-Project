@@ -97,7 +97,7 @@ The full 14-input Global group gave the lowest short-horizon error; the five \PM
 Square-root OLS tests the proposal's transformed-response approach. We fit the square root of future \PM\ on the full inputs. To return to concentration units, we square the nonnegative fitted root and add the mean squared training residual on the root scale. This approximates the conditional mean under a constant residual variance. A single correction may be inadequate at extreme concentrations.
 
 
-Feature-transformed OLS keeps the response in concentration units and instead expands the inputs. For each nonnegative continuous predictor (the six pollutants, the three \PM\ lags, the trailing 24-hour mean, and Beijing's rainfall, wind speed, and pressure), we added its square and $\log(1+x)$. This lets the fitted effect of a reading curve upward or level off at high concentrations. Temperature and dew point can be negative and were left untransformed, as were the cyclical time features and wind-direction indicators.
+Feature-transformed OLS predicts concentration directly. We add squared and $\log(1+x)$ terms for \PM, PM$_{10}$, CO, NO$_2$, O$_3$, the three \PM\ lags, and the trailing mean. Beijing also expands rainfall, wind speed and pressure. SO$_2$ enters linearly in both datasets.
 
 \textbf{ARIMA and seasonal ARIMA.} Each time-series model uses hourly \PM\ history from one location. ARIMA$(1,1,1)$ models hour-to-hour changes using one autoregressive term and one moving-average error term. SARIMA$(1,0,1)(0,1,0)_{24}$ instead models the difference from the same hour on the previous day. Both specifications omit drift. These fixed orders contrast hourly and daily differencing; the study did not search for optimal orders. Parameters are estimated through the last training origin. At test time, parameters stay fixed and the state updates as readings arrive. Missing hours remain on the hourly grid. Valid \PM\ readings can update the state even when other pollutants or weather are missing.
 
@@ -152,19 +152,12 @@ Using all predictors reduced RMSE at every horizon in both datasets. At 24 hours
 
 \clearpage
 \subsection{Transformed regression}
-\textbf{Model and predictors.} High concentrations produced long right tails in both training samples. To test whether reducing the influence of peaks during fitting improved forecasts, we fitted the square root of future \PM\ to the full predictor set at each location and horizon. Writing $z=\sqrt{y}$ and $\hat z=\beta_0+\sum_j\beta_j x_j$, the forecast on the original concentration scale was
-\[
-  \hat y=\max(0,\hat z)^2+\frac{1}{n_{\rm train}}\sum_{i\in{\rm train}}(z_i-\hat z_i)^2.
-\]
-The last term estimates residual variance on the root scale. For the one-hour fits, it added 0.042 \unit\ in London and 1.433 \unit\ in Dongsi after squaring the predicted root. A predictor's effect on the final concentration therefore depends on the fitted level.
+\textbf{Transforming the response.} To reduce the influence of pollution peaks during fitting, we regressed $z=\sqrt{y}$ on the full predictors at each location and horizon. In concentration units, the forecast is $\hat y=\max(0,\hat z)^2+\overline{(z-\hat z)^2}_{\rm train}$. The training residual correction added 0.042 \unit\ in London and 1.433 in Dongsi for the one-hour forecasts.
 
-Feature-transformed OLS instead fits $y$ directly on an expanded design. For each transformed input $x_j$ it estimates
-\[
-  \hat y=\beta_0+\sum_j\left(\beta_j x_j+\gamma_j x_j^2+\delta_j\log(1+x_j)\right)+\sum_k\beta_k w_k,
-\]
-where $w_k$ are the untransformed inputs. This raises the Global design from 14 to 34 columns and Beijing from 34 to 60.
-\begin{table}[ht!]\centering\small\caption{Location-specific plain, square-root-response, and feature-transformed OLS on the same held-out observations. All use the full predictors. Scores are averaged equally across locations after predictions are expressed in concentration units.}\label{tab:root}\vspace{3pt}
-\begin{tabular}{@{}llrrrrrrrrr@{}}\toprule
+\textbf{Transforming the predictors.} We also fitted $y$ directly, adding $x_j^2$ and $\log(1+x_j)$ alongside each selected predictor $x_j$. The Global design expanded from 14 to 32 columns and Beijing from 34 to 58 after wind-direction reference coding. We centered the training design to fit the intercept and used a relative singular-value cutoff of $10^{-6}$ for least squares.
+
+\begin{table}[ht!]\centering\small\caption{Location-specific regressions on the same test hours. Each location has equal weight. RMSE and MAE are in \unit.}\label{tab:root}\vspace{3pt}
+\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}llrrrrrrrrr@{}}\toprule
 & &\multicolumn{3}{c}{Plain multiple OLS}&\multicolumn{3}{c}{Square-root OLS}&\multicolumn{3}{c}{Feature-transformed OLS}\\
 Dataset & Hours ahead & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE\\\midrule
 \csname @@input\endcsname exhibits/transformed_comparison.tex \bottomrule
@@ -173,9 +166,9 @@ Dataset & Hours ahead & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE & RMSE & $R^2$ &
 \begin{figure}[ht!]\centering\includegraphics[width=.88\linewidth]{exhibits/regression_forecasts.pdf}
 \caption{Observed \PM\ and one-hour forecasts from full pooled MLR and location-specific square-root OLS in London and Dongsi. Each point is aligned to the hour being predicted. Gaps indicate unavailable evaluation rows.}\end{figure}
 
-\textbf{Summary and interpretation.} The square-root transformation slightly reduced Global RMSE at 6 hours (6.213 to 6.193) and 24 hours (7.476 to 7.425). It increased one-hour error in Global (2.189 to 2.567) and especially in Beijing (17.799 to 29.233). Plain multiple OLS had lower RMSE at all three Beijing horizons. This matched comparison holds the locations and predictors fixed. The observed advantage of the transformation is confined to two Global horizons.
+\textbf{Results.} Square-root OLS improved slightly on plain OLS at 6 and 24 hours in Global. It increased RMSE at all three Beijing horizons, most sharply at one hour (17.799 to 29.233).
 
-Feature-transformed OLS also failed to improve consistently on plain multiple OLS. In Global it had higher RMSE at every horizon (2.222, 6.240, and 7.546 versus 2.189, 6.213, and 7.476). In Beijing it was worse at 1 and 6 hours (18.163 and 50.516 versus 17.799 and 49.335) and marginally better at 24 hours (70.993 versus 71.020). Each input and its square and logarithm are highly correlated, so the added columns mostly increased coefficient instability rather than capturing new structure. Neither transformation changed the overall conclusion that the linear relationship between current and future \PM\ dominates.
+Feature-transformed OLS had higher RMSE than plain OLS at every Global horizon and at 1 and 6 hours in Beijing. Its only improvement in dataset-average RMSE was at 24 hours in Beijing (71.020 to 70.993 \unit), where ridge still led at 70.952. The location-level results below show where expanding the inputs helped most.
 
 \clearpage
 \subsection{Random forest regression}\label{sec:forest}
@@ -255,9 +248,9 @@ Table~\ref{tab:sites} holds the 24-hour horizon fixed. Multiple OLS provides a c
 Dataset & Location & RMSE & RMSE & $R^2$ & Method & RMSE\\\midrule
 \csname @@input\endcsname exhibits/locations.tex \bottomrule\end{tabular}\end{table}
 
-\textbf{Beijing.} Multiple OLS improved on persistence at every station. Its $R^2$ ranged from 0.176 in Huairou to 0.273 in Tiantan. Full-feature pooled MLR led at five stations, ridge at three, and random forest and location-specific multiple OLS at two each. The close overall ridge--OLS result therefore reflects several small station-level differences.
+\textbf{Beijing.} Multiple OLS improved on persistence at every station. Its $R^2$ ranged from 0.176 in Huairou to 0.273 in Tiantan. Feature-transformed OLS led at Changping, Gucheng, Nongzhanguan and Wanliu. Full-feature pooled MLR led at four other stations, location-specific multiple OLS at two, and ridge and random forest at one each.
 
-\textbf{Global.} Multiple OLS had negative $R^2$ in Brasília, London, and Sydney. In London and Sydney it nevertheless had lower RMSE than persistence: persistence and the test-period mean are different benchmarks. In Brasília, multiple OLS increased RMSE from 3.42 to 3.84 relative to persistence, while ridge reduced it to 3.00. Simple OLS led the Global day-ahead average and ranked first in Cairo, Dubai, and Sydney. These differences support reporting each city's performance alongside the overall mean.
+\textbf{Global.} Multiple OLS had negative $R^2$ in Brasília, London, and Sydney. In London and Sydney it nevertheless had lower RMSE than persistence: persistence and the test-period mean are different benchmarks. In Brasília, multiple OLS increased RMSE from 3.42 to 3.84 relative to persistence, while ridge reduced it to 3.00. Simple OLS led the Global day-ahead average and ranked first in Dubai and Sydney. Feature-transformed OLS led in Cairo (10.93 \unit). These differences support reporting each city's performance alongside the overall mean.
 
 \textbf{Feature interpretation.} In the original MLP, a separate test-period permutation analysis shuffled one input group at a time for seed zero. Current \PM\ ranked first at 1 and 6 hours in Beijing; pressure ranked first at 24 hours. In Global, current \PM\ ranked first at 1 and 24 hours and hour of day ranked first at 6 hours. The rankings describe the fitted model's reliance on inputs. Correlation between inputs limits any interpretation of a single input's contribution.
 

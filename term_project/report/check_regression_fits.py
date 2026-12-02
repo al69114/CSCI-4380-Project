@@ -6,6 +6,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from scipy.linalg import lstsq
 
 ROOT = Path(__file__).resolve().parents[1]
 HORIZONS = (1, 6, 24)
@@ -30,8 +31,8 @@ def main():
     pooled["horizon"] = pooled.Horizon.str.removesuffix("hr").astype(int)
     pooled = pooled.rename(columns={"R2":"r2", "RMSE":"rmse", "MAE":"mae"}).set_index(["Dataset","Features","horizon"]).sort_index()
     per_site = pd.read_csv(results / "mlr/by_location.csv").set_index(["dataset","model","location","horizon"]).sort_index()
-    root_scores = pd.read_csv(results / "regressions/by_location.csv").query(
-        'model == "Square-root regression"').set_index(["dataset","location","horizon"]).sort_index()
+    regressions = pd.read_csv(results / "regressions/by_location.csv").set_index(
+        ["model","dataset","location","horizon"]).sort_index()
     fig, axes = plt.subplots(2, 1, figsize=(7.1, 3.4), layout="constrained")
     for ax, (ds, location, example) in zip(axes, [("global","City","London"),("beijing","station","Dongsi")]):
         folder = ROOT / "processed"
@@ -65,7 +66,20 @@ def main():
             coeff = np.linalg.lstsq(X, root_y, rcond=None)[0]
             correction = np.mean((root_y - X @ coeff) ** 2, axis=0)
             pred = np.maximum(design(xt.loc[te,full]) @ coeff, 0) ** 2 + correction
-            check_scores(yt[te], pred, root_scores.loc[(ds,site)])
+            check_scores(yt[te], pred, regressions.loc[("Square-root regression",ds,site)])
+            # Build the documented design independently of the forecasting script.
+            expanded_cols = ["PM2.5","PM10","CO","NO2","O3","PM25_lag1","PM25_lag2","PM25_lag3","PM25_roll24"]
+            if ds == "beijing":
+                expanded_cols += ["RAIN","WSPM","PRES"]
+            expanded = []
+            for frame in (x.loc[tr,full], xt.loc[te,full]):
+                selected_values = frame[expanded_cols].to_numpy()
+                expanded.append(np.column_stack((frame, selected_values**2, np.log1p(selected_values))))
+            train_matrix, test_matrix = expanded
+            center, response_mean = train_matrix.mean(axis=0), y[tr].mean(axis=0)
+            weights = lstsq(train_matrix - center, y[tr] - response_mean, cond=1e-6)[0]
+            check_scores(yt[te], (test_matrix - center) @ weights + response_mean,
+                         regressions.loc[("Transformed regression",ds,site)])
             if site == example:
                 print(site, "1 h square-root correction",correction[0])
                 target_time = group.Date + pd.Timedelta(hours=1)
