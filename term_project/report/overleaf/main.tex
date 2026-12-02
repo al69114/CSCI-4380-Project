@@ -147,7 +147,7 @@ The MLP led Beijing at 1 and 6 hours. At 6 hours, its RMSE of 48.966 was only 0.
 Section~\ref{sec:time-series} compares the two time-series fits against persistence on the same six dataset--horizon combinations.
 
 \clearpage
-\subsection{Multiple linear regression}
+\subsection{Multiple linear regression}\label{sec:mlr}
 \textbf{Model and predictors.} For each forecast horizon $h$, we fitted
 $\hat y_{t+h}=\beta_{0h}+\sum_j\beta_{jh}x_{jt}$ by ordinary least squares.
 The pooled fit uses one set of coefficients across the six Global cities and a separate set across the twelve Beijing stations. The location-specific multiple OLS fit in Tables~\ref{tab:global} and~\ref{tab:beijing} estimates its own coefficients at each site.
@@ -205,9 +205,9 @@ Beijing & 24 & 71.020 & 0.234 & 50.429 & 72.001 & 0.213 & 51.414 & 70.993 & 0.23
 \end{tabular}\end{table}
 
 \begin{figure}[ht!]\centering\includegraphics[width=.88\linewidth]{images/regression_forecasts.pdf}
-\caption{Observed \PM\ and one-hour forecasts from full pooled MLR and location-specific square-root OLS in London and Dongsi. Each point is aligned to the hour being predicted. Gaps indicate unavailable evaluation rows.}\end{figure}
+\caption{Observed \PM\ and one-hour forecasts in London and Dongsi from the full pooled MLR (one coefficient set per dataset, Section~\ref{sec:mlr}) and location-specific square-root OLS. Each point is aligned to the hour being predicted. Gaps indicate unavailable evaluation rows.}\label{fig:regfore}\end{figure}
 
-\textbf{Results.} Square-root OLS improved slightly on plain OLS at 6 and 24 hours in Global. It increased RMSE at all three Beijing horizons, most sharply at one hour (17.799 to 29.233).
+\textbf{Results.} Figure~\ref{fig:regfore} compares one-hour forecasts from the pooled MLR and the square-root fit during the first test week in London and Dongsi. Square-root OLS improved slightly on plain OLS at 6 and 24 hours in Global. It increased RMSE at all three Beijing horizons, most sharply at one hour (17.799 to 29.233).
 
 Feature-transformed OLS had higher RMSE than plain OLS at every Global horizon and at 1 and 6 hours in Beijing. Its only improvement in dataset-average RMSE was at 24 hours in Beijing (71.020 to 70.993 \unit), where ridge still led at 70.952. The location-level results below show where expanding the inputs helped most.
 
@@ -329,7 +329,7 @@ Global & Sydney & 5.76 & 4.59 & -0.083 & Simple OLS & 4.51 \\
 
 \textbf{Global.} Multiple OLS had negative $R^2$ in Brasília, London, and Sydney. In London and Sydney it nevertheless had lower RMSE than persistence: persistence and the test-period mean are different benchmarks. In Brasília, multiple OLS increased RMSE from 3.42 to 3.84 relative to persistence, while ridge reduced it to 3.00. Simple OLS led the Global day-ahead average and ranked first in Dubai and Sydney. Feature-transformed OLS led in Cairo (10.93 \unit). These differences support reporting each city's performance alongside the overall mean.
 
-\textbf{Feature interpretation.} In the original MLP, a separate test-period permutation analysis shuffled one input group at a time for seed zero. Current \PM\ ranked first at 1 and 6 hours in Beijing; pressure ranked first at 24 hours. In Global, current \PM\ ranked first at 1 and 24 hours and hour of day ranked first at 6 hours. The rankings describe the fitted model's reliance on inputs. Correlation between inputs limits any interpretation of a single input's contribution.
+\textbf{Feature interpretation.} In the MLP with lag features, a separate test-period permutation analysis shuffled one input group at a time for seed zero. Averaged across stations, current \PM\ ranked first at 1 and 6 hours in Beijing and pressure ranked first at 24 hours, although the leading input varied by station. Averaged across cities in Global, current \PM\ ranked first at 1 and 24 hours and hour of day ranked first at 6 hours. The rankings describe the fitted model's reliance on inputs. Correlation between inputs limits any interpretation of a single input's contribution.
 
 \clearpage
 \section{Forecast diagnostics, limitations, and recommendations}
