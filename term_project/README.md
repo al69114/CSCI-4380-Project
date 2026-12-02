@@ -21,22 +21,78 @@ At each horizon, models forecast the same held-out observations. We compare them
 
 ## Final term project report
 
-The [report PDF](report/term_project_report.pdf) compares thirteen forecasting specifications across 18 locations. The [LaTeX source](report/term_project_report.tex), [Overleaf upload folder](report/overleaf), and [full test scores](report/model_comparison.csv) accompany the report. The comparison includes the original five methods, simple OLS, ridge, square-root response regression, feature-transformed regression, ARIMA, SARIMA, and Disha Dhangar’s two [pooled MLR fits](mlr.ipynb). Run the MLR notebook from the term project directory to regenerate its [pooled scores](results/mlr/pooled_scores.csv) and [per-location scores](results/mlr/by_location.csv). The report uses the latter for comparison with the other models.
+The [report PDF](report/term_project_report.pdf) compares thirteen forecasting specifications across 18 locations. The [editable LaTeX source](report/overleaf/main.tex), [Overleaf upload folder](report/overleaf), and [full test scores](report/model_comparison.csv) accompany the report. The comparison includes the original five methods, simple OLS, ridge, square-root response regression, feature-transformed regression, ARIMA, SARIMA, and Disha Dhangar’s two [pooled MLR fits](mlr.ipynb). Run the MLR notebook from the term project directory to regenerate its [pooled scores](results/mlr/pooled_scores.csv) and [per-location scores](results/mlr/by_location.csv). The report uses the latter for comparison with the other models.
 
-From the repository root, with the processed exports, original model outputs, NumPy, pandas, scikit-learn, statsmodels and Matplotlib available, run:
+Edit [main.tex](report/overleaf/main.tex) for all report wording. Upload it and the [images folder](report/overleaf/images) to Overleaf. The main file contains all tables.
+
+## Run the project
+
+The term project uses Python with pandas, NumPy, scikit-learn, SciPy, statsmodels, PyTorch, Matplotlib and seaborn. Jupyter executes the notebooks. Tectonic is needed for local PDF compilation.
+
+### Install Python dependencies
+
+Run from the repository root.
 
 ~~~bash
-python3 term_project/sarima_model.py --model arima
-python3 term_project/sarima_model.py --model sarima
-python3 term_project/regression_comparison.py
-python3 term_project/feature_selection.py
-python3 term_project/report/build_exhibits.py
-python3 term_project/report/check_regression_fits.py
-cd term_project/report
-tectonic term_project_report.tex
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install numpy pandas scipy scikit-learn statsmodels torch matplotlib seaborn jupyter nbconvert ipykernel
 ~~~
 
-The supplied tables and figures allow LaTeX compilation without a modeling environment. For Overleaf, upload [main.tex](report/overleaf/main.tex) and the [images folder](report/overleaf/images) together at the project root. The standalone main file contains all report tables.
+The saved EDA package versions are recorded in [requirements-eda.txt](requirements-eda.txt). Library versions can affect model reruns, so compare regenerated scores with the saved results.
+
+### Preprocess and train notebook models
+
+Run these commands in order. The notebooks read relative paths from the term project directory. They regenerate the processed inputs and saved model results. The neural network performs tuning and five-seed training across all locations and horizons.
+
+~~~bash
+cd term_project
+python3 -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 --ExecutePreprocessor.kernel_name=python3 data_processing.ipynb
+python3 -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 --ExecutePreprocessor.kernel_name=python3 baseline_model.ipynb
+python3 -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 --ExecutePreprocessor.kernel_name=python3 mlr.ipynb
+python3 -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 --ExecutePreprocessor.kernel_name=python3 3lnn_model.ipynb
+cd ..
+~~~
+
+The commands select the python3 kernel explicitly, including for the MLR notebook whose saved metadata names a teammate's kernel. Alternatively, open Jupyter from term_project, select your Python environment and run each notebook's cells in order.
+
+| Models or task | Entry point | Saved outputs |
+| --- | --- | --- |
+| Cleaning, features and chronological splits | [data_processing.ipynb](data_processing.ipynb) | processed/ |
+| Training mean, persistence, location-specific multiple OLS, random forest | [baseline_model.ipynb](baseline_model.ipynb) | baseline_results.csv |
+| Pooled MLR with all or selected predictors | [mlr.ipynb](mlr.ipynb) | results/mlr/ |
+| Three-layer MLP with one hidden layer | [3lnn_model.ipynb](3lnn_model.ipynb) | results/nn/ |
+| Simple OLS, ridge, square-root response and feature-transformed regression | [regression_comparison.py](regression_comparison.py) | results/regressions/ |
+| ARIMA(1,1,1) and SARIMA(1,0,1)(0,1,0,24) | [sarima_model.py](sarima_model.py) | results/arima/ and results/sarima/ |
+| EDA and validation-based feature comparison | [eda_analysis.py](eda_analysis.py), [feature_selection.py](feature_selection.py) | eda/ and results/feature_selection/ |
+
+### Run additional models and build the results
+
+Run from the repository root after the notebooks finish. Existing processed data and saved notebook results also support this workflow.
+
+~~~bash
+python3 term_project/eda_analysis.py
+python3 term_project/feature_selection.py
+python3 term_project/regression_comparison.py
+python3 term_project/sarima_model.py --model arima
+python3 term_project/sarima_model.py --model sarima
+python3 term_project/review_current_results.py
+python3 term_project/report/build_exhibits.py
+python3 term_project/report/check_regression_fits.py
+~~~
+
+review_current_results.py checks saved neural network evidence and recalculates the mean, persistence and multiple-OLS comparisons. build_exhibits.py combines all 13 specifications, refreshes marked tables in main.tex and copies report figures into overleaf/images/. check_regression_fits.py verifies regression scores and updates Figure 3 in that folder. Review the report's written interpretation whenever rerunning models changes the scores.
+
+### Compile the report
+
+With Tectonic installed, run from the repository root.
+
+~~~bash
+tectonic --outdir term_project/report term_project/report/overleaf/main.tex
+mv term_project/report/main.pdf term_project/report/term_project_report.pdf
+~~~
+
+This compiles the single editable source and saves the PDF at the path linked throughout the repository. You can also compile main.tex directly in Overleaf after uploading the images folder.
 
 ## Integrated updates — November 17, 2026
 

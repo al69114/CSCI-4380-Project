@@ -26,7 +26,7 @@ CSCI 4340 $\cdot$ Data Science II Term Project $\cdot$ November 2026
 \end{center}
 
 \section{Problem statement and research questions}
-At noon, a city or monitoring station can report its current particulate concentration. How accurately can that site anticipate the concentration at 1 p.m., 6 p.m., or noon tomorrow? Our target is \PM, the mass concentration of airborne particles with diameters of approximately 2.5 micrometers or smaller. At each forecast origin $t$, we predict the observed concentration at the same location at $t+h$, for $h=1,6,24$ hours. These are point forecasts in \unit.
+At noon, a city or monitoring station can report its current particulate concentration. How accurately can that site anticipate the concentration at 1 p.m., 6 p.m., or noon tomorrow? Our target is \PM, the mass concentration of airborne particles with diameters of approximately 2.5 micrometers or smaller. Forecasting \PM\ can help public health agencies warn residents before pollution peaks, giving them time to reduce their exposure. At each forecast origin $t$, we predict the observed concentration at the same location at $t+h$, for $h=1,6,24$ hours. These are point forecasts in \unit.
 
 We compare thirteen forecasting specifications, including the training mean and persistence as reference forecasts. We ask which methods improve on carrying the most recent reading forward, whether the ranking changes with the forecast horizon, and how consistent the results are across locations. A second question concerns the inputs: how much do other pollutants, recent history, the time of day, and Beijing's weather measurements add to the current \PM\ reading?
 
@@ -111,6 +111,7 @@ All models forecast the same held-out targets. For errors $e_i=y_i-\hat y_i$, we
 \clearpage
 \section{Held-out forecasting results}
 \scoretable{Global test results averaged over six cities.}{RMSE (\unit)}{$R^2$}{%
+% BEGIN GENERATED global_rmse.tex
 Training mean & 8.122 & 8.126 & 8.146 & -0.082 & -0.083 & -0.087 \\
 Persistence & 2.402 & 7.341 & 8.215 & 0.896 & 0.074 & -0.202 \\
 Simple OLS & 2.378 & 6.585 & \textbf{7.115} & 0.898 & 0.263 & \textbf{0.129} \\
@@ -124,10 +125,12 @@ ARIMA & 2.242 & 7.405 & 8.413 & 0.906 & 0.049 & -0.270 \\
 SARIMA & 2.668 & 7.078 & 8.593 & 0.857 & 0.055 & -0.344 \\
 Random forest & 2.247 & \textbf{6.161} & 7.782 & 0.912 & \textbf{0.335} & -0.053 \\
 MLP & 2.357 & 6.367 & 7.491 & 0.898 & 0.316 & 0.032 \\
+% END GENERATED global_rmse.tex
 }{tab:global}
 Full-feature pooled MLR had the smallest Global one-hour RMSE (2.169), about 10\% below persistence and slightly below location-specific multiple OLS (2.189). The random forest led at six hours (6.161). At 24 hours, simple OLS using only the current reading achieved 7.115 and the highest average $R^2$ (0.129). Learning a separate slope and intercept at each city improved on carrying the latest value forward (8.215). The historical mean itself beat persistence at 24 hours (8.146 versus 8.215).
 
 \scoretable{Beijing test results averaged over twelve stations.}{RMSE (\unit)}{$R^2$}{%
+% BEGIN GENERATED beijing_rmse.tex
 Training mean & 81.781 & 81.948 & 81.357 & -0.003 & -0.003 & -0.003 \\
 Persistence & 18.874 & 54.154 & 86.476 & 0.946 & 0.563 & -0.136 \\
 Simple OLS & 18.747 & 51.183 & 73.185 & 0.947 & 0.609 & 0.187 \\
@@ -141,6 +144,7 @@ ARIMA & 18.297 & 54.086 & 86.665 & 0.949 & 0.564 & -0.141 \\
 SARIMA & 25.608 & 66.980 & 91.811 & 0.901 & 0.329 & -0.281 \\
 Random forest & 17.833 & 48.970 & 71.705 & 0.952 & \textbf{0.643} & 0.219 \\
 MLP & \textbf{17.500} & \textbf{48.966} & 71.461 & \textbf{0.954} & 0.642 & 0.225 \\
+% END GENERATED beijing_rmse.tex
 }{tab:beijing}
 The MLP led Beijing at 1 and 6 hours. At 6 hours, its RMSE of 48.966 was only 0.004 below the forest's 48.970. At 24 hours, ridge averaged 70.952 and multiple OLS 71.020, both about 18\% below persistence. Bold entries indicate the best unrounded score in each column. Small differences establish the ordering on this test period; uncertainty in that ordering remains.
 
@@ -172,12 +176,14 @@ Trailing 24-hour \PM\ mean & 0.0800 & 0.0194\\\bottomrule
 \begin{tabular}{@{}llrrrrrr@{}}\toprule
 & &\multicolumn{3}{c}{All predictors}&\multicolumn{3}{c}{Selected predictors}\\
 Dataset & Hours ahead & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE\\\midrule
+% BEGIN GENERATED mlr_pooled.tex
 Global & 1 & 2.374 & 0.973 & 1.367 & 2.379 & 0.973 & 1.358 \\
 Global & 6 & 6.777 & 0.780 & 4.637 & 6.964 & 0.767 & 4.718 \\
 Global & 24 & 8.202 & 0.677 & 5.745 & 8.318 & 0.668 & 5.704 \\
 Beijing & 1 & 17.893 & 0.953 & 9.957 & 18.113 & 0.952 & 9.867 \\
 Beijing & 6 & 49.715 & 0.638 & 31.156 & 51.170 & 0.617 & 32.588 \\
 Beijing & 24 & 71.254 & 0.246 & 50.423 & 73.165 & 0.205 & 52.817 \\
+% END GENERATED mlr_pooled.tex
 \bottomrule
 \end{tabular}\end{table}
 
@@ -195,21 +201,23 @@ Using all predictors reduced RMSE at every horizon in both datasets. At 24 hours
 \setlength{\tabcolsep}{3pt}\begin{tabular}{@{}llrrrrrrrrr@{}}\toprule
 & &\multicolumn{3}{c}{Plain multiple OLS}&\multicolumn{3}{c}{Square-root OLS}&\multicolumn{3}{c}{Feature-transformed OLS}\\
 Dataset & Hours ahead & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE\\\midrule
+% BEGIN GENERATED transformed_comparison.tex
 Global & 1 & 2.189 & 0.912 & 1.411 & 2.567 & 0.881 & 1.794 & 2.222 & 0.910 & 1.400 \\
 Global & 6 & 6.213 & 0.308 & 4.700 & 6.193 & 0.325 & 4.691 & 6.240 & 0.292 & 4.661 \\
 Global & 24 & 7.476 & 0.012 & 5.692 & 7.425 & 0.003 & 5.598 & 7.546 & 0.021 & 5.840 \\
 Beijing & 1 & 17.799 & 0.952 & 9.974 & 29.233 & 0.870 & 15.054 & 18.163 & 0.950 & 9.950 \\
 Beijing & 6 & 49.335 & 0.637 & 31.050 & 50.798 & 0.614 & 32.011 & 50.516 & 0.620 & 31.479 \\
 Beijing & 24 & 71.020 & 0.234 & 50.429 & 72.001 & 0.213 & 51.414 & 70.993 & 0.235 & 50.149 \\
+% END GENERATED transformed_comparison.tex
 \bottomrule
 \end{tabular}\end{table}
 
 \begin{figure}[ht!]\centering\includegraphics[width=.88\linewidth]{images/regression_forecasts.pdf}
-\caption{Observed \PM\ and one-hour forecasts in London and Dongsi from the full pooled MLR (one coefficient set per dataset, Section~\ref{sec:mlr}) and location-specific square-root OLS. Each point is aligned to the hour being predicted. Gaps indicate unavailable evaluation rows.}\label{fig:regfore}\end{figure}
+\caption{Observed \PM\ and one-hour forecasts from the three location-specific models in Table~\ref{tab:root} during the first test week in London and Dongsi. Lines use the hour being predicted. Gaps mark missing evaluation hours.}\label{fig:regfore}\end{figure}
 
-\textbf{Results.} Figure~\ref{fig:regfore} compares one-hour forecasts from the pooled MLR and the square-root fit during the first test week in London and Dongsi. Square-root OLS improved slightly on plain OLS at 6 and 24 hours in Global. It increased RMSE at all three Beijing horizons, most sharply at one hour (17.799 to 29.233).
+\textbf{Results.} Figure~\ref{fig:regfore} illustrates two locations. Table~\ref{tab:root} summarizes the full test period across all locations at each horizon. Square-root OLS improved slightly on plain OLS at 6 and 24 hours in Global. It increased RMSE at all three Beijing horizons, most sharply at one hour (17.799 to 29.233).
 
-Feature-transformed OLS had higher RMSE than plain OLS at every Global horizon and at 1 and 6 hours in Beijing. Its only improvement in dataset-average RMSE was at 24 hours in Beijing (71.020 to 70.993 \unit), where ridge still led at 70.952. The location-level results below show where expanding the inputs helped most.
+Feature-transformed OLS had higher RMSE than plain OLS at every Global horizon and at 1 and 6 hours in Beijing. Its only improvement in dataset-average RMSE was at 24 hours in Beijing (71.020 to 70.993 \unit), where ridge still led at 70.952.
 
 \clearpage
 \subsection{Random forest regression}\label{sec:forest}
@@ -221,12 +229,14 @@ Feature-transformed OLS had higher RMSE than plain OLS at every Global horizon a
 \caption{Random forest performance on held-out hours. RMSE and MAE are in \unit. A lower RMSE than persistence indicates that the forest improved on the latest reading.}\label{tab:forest}
 \begin{tabular}{@{}lrrrrr@{}}\toprule
 Dataset & Hours ahead & Persistence RMSE & Forest RMSE & Forest MAE & Forest $R^2$\\\midrule
+% BEGIN GENERATED forest_comparison.tex
 Global & 1 & 2.402 & 2.247 & 1.406 & 0.912 \\
 Global & 6 & 7.341 & 6.161 & 4.586 & 0.335 \\
 Global & 24 & 8.215 & 7.782 & 6.036 & -0.053 \\
 Beijing & 1 & 18.874 & 17.833 & 9.562 & 0.952 \\
 Beijing & 6 & 54.154 & 48.970 & 29.368 & 0.643 \\
 Beijing & 24 & 86.476 & 71.705 & 49.560 & 0.219 \\
+% END GENERATED forest_comparison.tex
 \bottomrule
 \end{tabular}\end{table}
 
@@ -249,12 +259,14 @@ Beijing & 24 & 86.476 & 71.705 & 49.560 & 0.219 \\
 & & Persistence &\multicolumn{3}{c}{ARIMA}&\multicolumn{3}{c}{SARIMA}\\
 \cmidrule(lr){4-6}\cmidrule(l){7-9}
 Dataset & Hours ahead & RMSE & RMSE & $R^2$ & MAE & RMSE & $R^2$ & MAE\\\midrule
+% BEGIN GENERATED time_series_comparison.tex
 Global & 1 & 2.402 & 2.242 & 0.906 & 1.357 & 2.668 & 0.857 & 1.701 \\
 Global & 6 & 7.341 & 7.405 & 0.049 & 5.323 & 7.078 & 0.055 & 5.083 \\
 Global & 24 & 8.215 & 8.413 & -0.270 & 6.019 & 8.593 & -0.344 & 6.152 \\
 Beijing & 1 & 18.874 & 18.297 & 0.949 & 9.760 & 25.608 & 0.901 & 15.068 \\
 Beijing & 6 & 54.154 & 54.086 & 0.564 & 31.649 & 66.980 & 0.329 & 43.579 \\
 Beijing & 24 & 86.476 & 86.665 & -0.141 & 57.391 & 91.811 & -0.281 & 61.298 \\
+% END GENERATED time_series_comparison.tex
 \bottomrule
 \end{tabular}\end{table}
 
@@ -284,12 +296,14 @@ Beijing & 24 & 86.476 & 86.665 & -0.141 & 57.391 & 91.811 & -0.281 & 61.298 \\
 \caption{Held-out MLP performance. Persistence repeats the latest reading. RMSE and MAE are in \unit. We averaged scores over five seeds per location, then weighted locations equally.}\label{tab:mlp-results}
 \begin{tabular}{@{}lrrrrr@{}}\toprule
 Dataset & Hours ahead & Persistence RMSE & MLP RMSE & MLP MAE & MLP $R^2$\\\midrule
+% BEGIN GENERATED mlp_comparison.tex
 Global & 1 & 2.402 & 2.357 & 1.580 & 0.898 \\
 Global & 6 & 7.341 & 6.367 & 4.744 & 0.316 \\
 Global & 24 & 8.215 & 7.491 & 5.686 & 0.032 \\
 Beijing & 1 & 18.874 & 17.500 & 9.923 & 0.954 \\
 Beijing & 6 & 54.154 & 48.966 & 30.069 & 0.642 \\
 Beijing & 24 & 86.476 & 71.461 & 50.076 & 0.225 \\
+% END GENERATED mlp_comparison.tex
 \bottomrule
 \end{tabular}\end{table}
 
@@ -305,6 +319,7 @@ Table~\ref{tab:sites} holds the 24-hour horizon fixed. Multiple OLS provides a c
 \begin{tabular}{@{}llrrrlr@{}}\toprule
 & & Persistence & \multicolumn{2}{c}{Multiple OLS} & \multicolumn{2}{c}{Lowest test RMSE}\\
 Dataset & Location & RMSE & RMSE & $R^2$ & Method & RMSE\\\midrule
+% BEGIN GENERATED locations.tex
 Beijing & Aotizhongxin & 92.89 & 76.30 & 0.239 & Pooled MLR (all) & 76.01 \\
 Beijing & Changping & 74.03 & 61.99 & 0.216 & Feature-transformed OLS & 61.10 \\
 Beijing & Dingling & 77.53 & 62.12 & 0.211 & Pooled MLR (all) & 61.60 \\
@@ -323,6 +338,7 @@ Global & Dubai & 11.55 & 11.42 & 0.227 & Simple OLS & 10.48 \\
 Global & London & 4.76 & 4.23 & -0.145 & Square-root OLS & 4.00 \\
 Global & New York & 11.05 & 9.36 & 0.074 & Square-root OLS & 9.21 \\
 Global & Sydney & 5.76 & 4.59 & -0.083 & Simple OLS & 4.51 \\
+% END GENERATED locations.tex
 \bottomrule\end{tabular}\end{table}
 
 \textbf{Beijing.} Multiple OLS improved on persistence at every station. Its $R^2$ ranged from 0.176 in Huairou to 0.273 in Tiantan. Feature-transformed OLS led at Changping, Gucheng, Nongzhanguan and Wanliu. Full-feature pooled MLR led at four other stations, location-specific multiple OLS at two, and ridge and random forest at one each.
@@ -332,20 +348,44 @@ Global & Sydney & 5.76 & 4.59 & -0.083 & Simple OLS & 4.51 \\
 \textbf{Feature interpretation.} In the MLP with lag features, a separate test-period permutation analysis shuffled one input group at a time for seed zero. Averaged across stations, current \PM\ ranked first at 1 and 6 hours in Beijing and pressure ranked first at 24 hours, although the leading input varied by station. Averaged across cities in Global, current \PM\ ranked first at 1 and 24 hours and hour of day ranked first at 6 hours. The rankings describe the fitted model's reliance on inputs. Correlation between inputs limits any interpretation of a single input's contribution.
 
 \clearpage
-\section{Forecast diagnostics, limitations, and recommendations}
+\section{Forecast diagnostics and limitations}
 \begin{figure}[ht!]\centering\includegraphics[width=.95\linewidth]{images/forecast_diagnostics.pdf}
 \caption{Day-ahead MLP forecasts at one Global city and one Beijing station. Darker cells contain more test observations (log count scale). The upper reference is perfect agreement. A positive residual in the lower panels indicates underprediction. Predictions average five seeds for each timestamp.}\end{figure}
 
 The day-ahead MLP tends to miss high observed concentrations at these two sites. Among the highest tenth of actual test readings, the mean observed-minus-predicted error was 5.83 \unit\ in London and 162.26 in Dongsi. Across all readings, the corresponding means were $-1.35$ and $+1.28$. An overall residual mean near zero can coexist with large misses during pollution peaks. These conditional values use an observed-outcome threshold and cannot identify a peak in advance. The illustrative plots use ensemble predictions; the main tables average individual-seed scores.
 
-\textbf{Recommendations.} For short-horizon use, retain persistence as a benchmark at each site and monitor whether the forecast improves on it over time. Full-feature pooled MLR is a strong Global one-hour starting point, and the forest and MLP merit comparison for Beijing six-hour forecasts. At 24 hours, compare simple OLS in Global and ridge in Beijing against local benchmarks on a new period. If the operational goal is to warn of high pollution, evaluate missed events and false alarms at a predefined concentration threshold alongside RMSE.
-
 \textbf{Limits and next study.} The test covers later hours at known locations. Global has a single calendar year, and Beijing's observations end in 2017. Location, period, concentration range, and weather availability all differ. Complete-case filtering may change the mix of conditions represented. The additional regression and ARIMA comparisons extend a project whose original test results had already been examined. A fresh year of station-matched observations would provide a stronger prospective comparison. Future work could also use archived weather forecasts available at issuance, evaluate additional time-series orders within training, and use rolling evaluation periods to measure ranking uncertainty.
+
+\clearpage
+\section{Conclusion and recommendations of the study}\label{sec:conclusion}
+
+Hourly readings gave the clearest picture of what would happen in the next hour. Across the six Global cities, the best one-hour model explained about 91\% of the variation in \PM\ within a city on average. Across the twelve Beijing stations, the corresponding figure was 95\%. By 24 hours, those figures fell to 13\% and 24\%. A city can use the latest observations to anticipate near-term changes, but much of the next day's variation remains difficult to predict.
+
+\begin{table}[ht!]\centering\small
+\caption{Most accurate of the 13 methods by lowest average test RMSE (\unit). Each city or station contributes equally.}\label{tab:conclusion}\vspace{3pt}
+\begin{tabular}{@{}l l r l r@{}}\toprule
+& \multicolumn{2}{c}{Six Global cities} & \multicolumn{2}{c}{Twelve Beijing stations}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Hours ahead & Model & RMSE & Model & RMSE\\\midrule
+1  & Full pooled multiple linear regression & 2.169 & Neural network & 17.500\\
+6  & Random forest                          & 6.161 & Neural network & 48.966\\
+24 & Simple linear regression               & 7.115 & Ridge regression & 70.952\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[ht!]\centering
+\includegraphics[width=.95\linewidth]{images/conclusion_model_gains.pdf}
+\caption{Each bar shows the percentage reduction in average RMSE achieved by the best model compared with persistence at 1, 6 or 24 hours ahead. Persistence repeats the latest \PM\ reading. Longer bars indicate greater error reduction. Each location has equal weight.}\label{fig:conclusion-gains}
+\end{figure}
+
+\textbf{What the results mean for individual locations.} At 24 hours, a simple regression using only the current \PM\ reading had the lowest error across the Global cities on average. It also led in Dubai and Sydney, while square-root regression led in London and New York. In Beijing, ridge reduced average day-ahead RMSE by 18\% compared with repeating the latest reading, yet it led individually only at Dongsi. The dataset averages help identify models to test first. Each city or station still needs its own performance check.
+
+\textbf{Recommendations.} For near-term monitoring, start with the leading method for the relevant horizon in Table~\ref{tab:conclusion} and compare it with persistence at the intended site. In Beijing the six-hour neural network and random forest differed by only 0.004 \unit\ in average RMSE, so either merits testing on a fresh period. For day-ahead forecasts, evaluate the simpler regressions over a more recent year at the same locations. If the goal is to warn residents about pollution peaks, choose an alert threshold in advance and report how many peaks the system misses and how many false alarms it issues. The missed peaks in London and Dongsi illustrate why average error alone is insufficient for that decision.
 
 \clearpage
 \appendix
 \section{Error metrics and reproducibility}
 \scoretable{Global mean absolute and mean squared errors.}{MAE (\unit)}{MSE ($(\mu\mathrm{g/m^3})^2$)}{%
+% BEGIN GENERATED global_mae.tex
 Training mean & 6.593 & 6.599 & 6.617 & 82.51 & 82.62 & 83.11 \\
 Persistence & 1.534 & 5.318 & 5.884 & 6.98 & 66.16 & 80.94 \\
 Simple OLS & 1.543 & 4.991 & \textbf{5.441} & 6.85 & 53.39 & \textbf{61.61} \\
@@ -359,8 +399,10 @@ ARIMA & \textbf{1.357} & 5.323 & 6.019 & 6.04 & 66.93 & 84.42 \\
 SARIMA & 1.701 & 5.083 & 6.152 & 8.25 & 58.61 & 87.79 \\
 Random forest & 1.406 & \textbf{4.586} & 6.036 & 6.26 & 46.38 & 73.44 \\
 MLP & 1.580 & 4.744 & 5.686 & 6.79 & 50.30 & 68.27 \\
+% END GENERATED global_mae.tex
 }{tab:gmae}
 \scoretable{Beijing mean absolute and mean squared errors.}{MAE (\unit)}{MSE ($(\mu\mathrm{g/m^3})^2$)}{%
+% BEGIN GENERATED beijing_mae.tex
 Training mean & 59.625 & 59.560 & 59.464 & 6733.17 & 6761.80 & 6662.37 \\
 Persistence & 10.047 & 31.675 & 57.255 & 357.92 & 2959.98 & 7519.52 \\
 Simple OLS & 10.151 & 32.440 & 53.058 & 353.15 & 2643.60 & 5387.32 \\
@@ -374,6 +416,7 @@ ARIMA & 9.760 & 31.649 & 57.391 & 336.16 & 2952.20 & 7553.14 \\
 SARIMA & 15.068 & 43.579 & 61.298 & 658.65 & 4515.11 & 8474.55 \\
 Random forest & \textbf{9.562} & \textbf{29.368} & \textbf{49.560} & 319.55 & 2420.15 & 5170.31 \\
 MLP & 9.923 & 30.069 & 50.076 & \textbf{307.85} & \textbf{2415.96} & 5135.91 \\
+% END GENERATED beijing_mae.tex
 }{tab:bmae}
 Averaging each location's MSE and averaging its RMSE give two distinct summaries. Global ARIMA had the lowest one-hour MAE (1.357), while full-feature pooled MLR had the lowest one-hour RMSE. Beijing random forest had the lowest MAE at all three horizons. The preferred method therefore also depends on how much weight the application assigns to large errors.
 

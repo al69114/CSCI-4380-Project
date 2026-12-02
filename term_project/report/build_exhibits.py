@@ -1,5 +1,6 @@
 """Rebuild the report figures, LaTeX tables and six-way test summary from saved results."""
 from pathlib import Path
+from shutil import copyfile
 
 import matplotlib
 matplotlib.use("Agg")
@@ -220,10 +221,58 @@ def make_figures():
     plt.close(fig)
 
 
+def make_conclusion_figure(summary):
+    labels = {"Pooled MLR (all)": "Pooled multiple linear regression",
+              "Random Forest": "Random forest", "Simple regression": "Simple linear regression",
+              "Neural Network": "Neural network", "Ridge": "Ridge regression"}
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.3), sharex=True, layout="constrained")
+    for ax, dataset, title in zip(axes, ("global", "beijing"), ("Global · 6 cities", "Beijing · 12 stations")):
+        for row, horizon in enumerate(HOURS):
+            scores = summary[(summary.dataset == dataset) & (summary.horizon == horizon)]
+            best = scores.loc[scores.rmse.idxmin()]
+            baseline = scores.loc[scores.model == "Persistence", "rmse"].iloc[0]
+            improvement = 100 * (1 - best.rmse / baseline)
+            y = 2 - row
+            ax.barh(y, improvement, height=.32, color="#377187")
+            ax.text(0, y + .22, labels[best.model], fontsize=8, va="bottom")
+            ax.text(improvement + .35, y, f"{improvement:.1f}%", fontsize=9, va="center")
+        ax.set(title=title, yticks=[2, 1, 0], yticklabels=["1 h", "6 h", "24 h"],
+               xlim=(0, 22), ylim=(-.4, 2.65), xticks=[0, 5, 10, 15, 20])
+        ax.tick_params(length=0, labelsize=8)
+        ax.spines[["top", "right", "left"]].set_visible(False)
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", alpha=.15)
+    fig.supxlabel("Reduction in average test RMSE compared with persistence (%)", fontsize=10)
+    fig.savefig(OUT / "conclusion_model_gains.pdf")
+    plt.close(fig)
+
+
+def refresh_overleaf_tables():
+    main = REPORT / "overleaf/main.tex"
+    source = main.read_text()
+    for table in OUT.glob("*.tex"):
+        start = f"% BEGIN GENERATED {table.name}\n"
+        end = f"% END GENERATED {table.name}\n"
+        if source.count(start) != 1 or source.count(end) != 1:
+            raise ValueError(f"Expected one marked block for {table.name} in {main}")
+        first = source.index(start) + len(start)
+        last = source.index(end, first)
+        source = source[:first] + table.read_text() + source[last:]
+    if source != main.read_text():
+        updated = main.with_suffix(".tex.tmp")
+        updated.write_text(source)
+        updated.replace(main)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     summary, by_site = scores()
     make_tables(summary, by_site)
     make_forest_figure(by_site)
     make_time_series_figure(summary)
+    make_conclusion_figure(summary)
     make_figures()
+    refresh_overleaf_tables()
+    for figure in OUT.glob("*.pdf"):
+        copyfile(figure, REPORT / "overleaf/images" / figure.name)
+    copyfile(RESULTS / "nn/fig_training_curve_example.png", REPORT / "overleaf/images/fig_training_curve_example.png")
